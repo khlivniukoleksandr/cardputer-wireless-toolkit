@@ -61,7 +61,7 @@ bool key(const Input &in, char c);  // нечутливо до регістру
 enum Screen : uint8_t {
   S_MENU, S_WIFI, S_PASS, S_CONNECT, S_DEVICES, S_TRACK, S_INFO, S_GUARD, S_AIR, S_CAM,
   S_DIAG, S_BLE, S_BLEGUARD, S_SENSORS, S_LOG, S_SETTINGS, S_DF, S_IR, S_IRFIND, S_IRCUSTOM, S_ALERTS, S_FOCUS,
-  S_IRUNI, S_IRFILES
+  S_IRUNI, S_IRFILES, S_SOUND, S_MOTION, S_ENV, S_GPS, S_WARDRIVE, S_LORA, S_SUBGHZ, S_NOW
 };
 extern Screen scr;
 void go(Screen s);
@@ -90,6 +90,13 @@ void drawIRFind();    void irFindInput(const Input &in);
 void drawIRCustom();  void irCustomInput(const Input &in);
 void drawIRUni();     void irUniInput(const Input &in);
 void drawIRFiles();   void irFilesInput(const Input &in);
+void drawSound();     void soundInput(const Input &in);
+void soundEnter(); void soundLeave(); void soundTick();
+void fftRun(float *re, float *im, int n);
+void drawMotion();    void motionInput(const Input &in);
+void motionEnter(); void motionLeave(); void motionTick();
+bool motionGuardActive();
+void nowBroadcastAlert(const char *msg);
 void wifiScanBegin(); void wifiScanPoll();
 extern bool wifiScanning;
 
