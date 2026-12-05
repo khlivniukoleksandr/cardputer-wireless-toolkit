@@ -26,8 +26,10 @@ static const MenuItem IT_BLE[] = {
   {"Sensors", "Thermometers: pvvx / ATC / BTHome", S_SENSORS, 9, R_NONE, A_SCREEN},
 };
 static const MenuItem IT_IR[] = {
-  {"TV Remote", "Power, volume, channels, navigation", S_IR, 13, R_NONE, A_SCREEN},
-  {"Find my TV", "Try every brand until your TV reacts", S_IRFIND, 14, R_NONE, A_SCREEN},
+  {"TV Remote", "100+ brands, 360+ remotes", S_IR, 13, R_NONE, A_SCREEN},
+  {"Find my TV", "Try every POWER code until your TV reacts", S_IRFIND, 14, R_NONE, A_SCREEN},
+  {"Universal", "Every code for POWER / VOL / MUTE / CH", S_IRUNI, 19, R_NONE, A_SCREEN},
+  {"SD .ir files", "Flipper / Bruce remotes from the SD card", S_IRFILES, 20, R_NONE, A_SCREEN},
   {"Code / Scan", "Send any code or scan for unknown ones", S_IRCUSTOM, 15, R_NONE, A_SCREEN},
 };
 static const MenuItem IT_ALERT[] = {
@@ -44,7 +46,7 @@ static const Section SECTIONS[] = {
   {"WiFi", 0x05BF, 0, IT_WIFI, 8},
   {"Alerts", 0xF8A2, 4, IT_ALERT, 4},
   {"Bluetooth", 0x7B5F, 1, IT_BLE, 5},
-  {"Infrared", 0xFA20, 2, IT_IR, 3},
+  {"Infrared", 0xFA20, 2, IT_IR, 5},
   {"System", 0x2E8B, 3, IT_SYS, 2},
 };
 static const int NSEC = 5;
@@ -537,7 +539,7 @@ void drawSettings() {
     cfg.pingRate ? String(cfg.pingRate) + "/s" : String("off"),
     String(ENV_NAME[cfg.envIdx]) + " n=" + String(ENV_N[cfg.envIdx], 1),
     String(cfg.rssi1m) + " dBm", String(cfg.followMin) + " min", cfg.flip ? "YES" : "NO",
-    sdOk ? "OK (Enter: remount)" : "none (Enter: retry)", String(knownCount()) + " (Enter: clear)",
+    sdOk ? sdInfo() : String("none (Enter: retry)"), String(knownCount()) + " (Enter: clear)",
     String(creds.size()) + " saved", hasL ? lname : String("not found"),
   };
   const int n = 12, rowH = 13, rows = 8, y0 = HEAD_H + 2;

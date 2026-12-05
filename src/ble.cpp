@@ -2,7 +2,6 @@
 // детектор стеження (AirTag/SmartTag/Tile/Find My Device), датчики (pvvx/ATC/BTHome/MiBeacon).
 #include "app.h"
 #include <BLE.h>
-#include <SD.h>
 
 bool bleScanning = false;
 static bool bleInited = false;
@@ -309,13 +308,15 @@ static bool exportBle() {
   if (!sdOk && !sdInit()) return false;
   bleSnapshot(0);
   String fn = sdNextName("ble", "csv");
-  File f = SD.open(fn, FILE_WRITE);
-  if (!f) return false;
-  f.println("addr,name,kind,company,rssi,seen_s");
-  for (int i = 0; i < bviewN; i++)
-    f.printf("%s,\"%s\",%s,%04X,%d,%lu\n", macStr(bview[i].addr).c_str(), bview[i].name, KIND_NAME[bview[i].kind],
-             bview[i].company, (int)bview[i].rssiF, (unsigned long)((millis() - bview[i].first) / 1000));
-  f.close();
+  String out = "addr,name,kind,company,rssi,seen_s\r\n";
+  char b[160];
+  for (int i = 0; i < bviewN; i++) {
+    snprintf(b, sizeof(b), "%s,\"%s\",%s,%04X,%d,%lu\r\n", macStr(bview[i].addr).c_str(), bview[i].name,
+             KIND_NAME[bview[i].kind], bview[i].company, (int)bview[i].rssiF,
+             (unsigned long)((millis() - bview[i].first) / 1000));
+    out += b;
+  }
+  if (!sdWriteText(fn, out)) return false;
   toast("Saved " + fn.substring(fn.lastIndexOf('/') + 1), C_GOOD);
   return true;
 }

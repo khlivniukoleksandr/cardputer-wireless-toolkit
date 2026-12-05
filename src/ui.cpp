@@ -313,6 +313,18 @@ void drawMenuIcon(int idx, int cx, int cy, uint16_t c, uint16_t bg) {
       canvas.drawWideLine(cx + 2, cy + 2, cx + 8, cy + 8, 2, c);
       canvas.fillCircle(cx - 2, cy - 2, 2, C_BAD);
       break;
+    case 19:  // Universal — промені
+      canvas.fillCircle(cx - 5, cy + 3, 3, C_BAD);
+      for (int k = 0; k < 3; k++) canvas.fillArc(cx - 5, cy + 3, 6 + k * 4, 7 + k * 4, 290, 350, c);
+      break;
+    case 20:  // SD-файли — картка
+      canvas.drawLine(cx - 6, cy - 8, cx + 3, cy - 8, c);
+      canvas.drawLine(cx + 3, cy - 8, cx + 7, cy - 4, c);
+      canvas.drawFastVLine(cx + 7, cy - 4, 13, c);
+      canvas.drawFastVLine(cx - 6, cy - 8, 17, c);
+      canvas.drawFastHLine(cx - 6, cy + 8, 14, c);
+      for (int k = 0; k < 4; k++) canvas.fillRect(cx - 4 + k * 3, cy - 6, 2, 4, C_ACCENT2);
+      break;
     default:  // Settings — шестерня
       for (int k = 0; k < 8; k++) canvas.fillArc(cx, cy, 5, 8, k * 45 - 12, k * 45 + 12, c);
       canvas.fillCircle(cx, cy, 6, c);

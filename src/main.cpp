@@ -29,6 +29,7 @@ static bool isBleScreen(Screen s) {
 void go(Screen n) {
   Screen o = scr;
   if (o == n) return;
+  Serial.printf("  go| %d -> %d\n", (int)o, (int)n);
   if (o == S_AIR) airStop();
   if (o == S_DIAG) diagStop();
   auto pingScr = [](Screen s) { return s == S_TRACK || s == S_INFO || s == S_DF; };
@@ -44,6 +45,8 @@ void go(Screen n) {
   if (n == S_DF) dfEnter();
   if (n == S_FOCUS) focusEnter();
   if (n == S_IRFIND) irFindEnter();
+  if (n == S_IRUNI) irUniEnter();
+  if (n == S_IRFILES) irFilesEnter();
 }
 
 static void drawSplash() {
@@ -78,6 +81,22 @@ void setup() {
   drawSplash();
 
   sdInit();
+#ifdef HW_DIAG
+  {
+    extern void irSelfTest();
+    irSelfTest();
+    std::vector<String> fl;
+    sdListFiles(APP_DIR, ".csv", fl);
+    for (auto &f : fl) Serial.println("  sdfile " + f);
+  }
+#endif
+  {
+    const char *rr[] = {"unknown", "power-on", "ext", "software", "panic", "int-wdt", "task-wdt", "wdt", "deepsleep", "brownout", "sdio"};
+    int r = (int)esp_reset_reason();
+    sdAppend("sessions.csv", isoTime() + ",boot," APP_VERSION ",\"reset=" + String(r < 11 ? rr[r] : "other") +
+                                 " heap=" + String(ESP.getFreeHeap()) + " sd=" + sdInfo() + "\"",
+             "datetime,event,version,detail");
+  }
   imuInit();
   netInit();
   logEvent(EV_INFO, "BOOT", "Device Analyzer v%s, SD %s, %d saved WiFi", APP_VERSION, sdOk ? "ok" : "none",
@@ -133,6 +152,8 @@ void loop() {
       case S_IR: irInput(in); break;
       case S_IRFIND: irFindInput(in); break;
       case S_IRCUSTOM: irCustomInput(in); break;
+      case S_IRUNI: irUniInput(in); break;
+      case S_IRFILES: irFilesInput(in); break;
     }
   }
 
@@ -144,6 +165,7 @@ void loop() {
   irFindTick();
   focusTick();
   irCustomTick();
+  irUniTick();
   static uint32_t lastSec = 0;
   if (now - lastSec >= 1000) {
     lastSec = now;
@@ -179,6 +201,8 @@ void loop() {
       case S_IR: drawIR(); break;
       case S_IRFIND: drawIRFind(); break;
       case S_IRCUSTOM: drawIRCustom(); break;
+      case S_IRUNI: drawIRUni(); break;
+      case S_IRFILES: drawIRFiles(); break;
     }
     drawToast();
     canvas.pushSprite(&M5Cardputer.Display, 0, 0);

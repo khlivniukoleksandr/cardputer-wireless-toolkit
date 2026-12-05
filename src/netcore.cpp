@@ -3,7 +3,6 @@
 // визначення імен, пінг, Wake-on-LAN.
 #include "app.h"
 #include <WiFiUdp.h>
-#include <SD.h>
 #include "lwip/ip_addr.h"
 #include "lwip/etharp.h"
 #include "lwip/netif.h"
@@ -924,9 +923,11 @@ void guardTick() {
         break;
     }
     if (a.kind == 5 || a.kind == 6) {
-      bool ep;
-      uint32_t t = nowStamp(ep);
-      sdAppend("presence.csv", timeStr(t, ep) + (a.kind == 5 ? ",join," : ",left,") + macStr(a.mac) + "," + who);
+      String w = who;
+      w.replace(",", " ");
+      sdAppend("presence.csv", isoTime() + (a.kind == 5 ? ",join," : ",left,") + macStr(a.mac) + "," +
+                                  (a.ip ? IPAddress(a.ip).toString() : String("")) + "," + vendorOf(a.mac) + "," + w,
+               "datetime,event,mac,ip,vendor,name");
     }
   }
 }
@@ -1107,20 +1108,25 @@ void sendWol(const uint8_t *mac) {
   logEvent(EV_INFO, "WOL", "Wake-on-LAN sent to %s", macStr(mac).c_str());
 }
 
+String devicesCsv() {
+  devSnapshot();
+  String out = "ip,mac,vendor,name,info,rssi,up_Bps,down_Bps,known\r\n";
+  char b[256];
+  for (int i = 0; i < devViewN; i++) {
+    Dev &d = devView[i];
+    snprintf(b, sizeof(b), "%s,%s,%s,\"%s\",\"%s\",%d,%d,%d,%d\r\n", d.ip ? IPAddress(d.ip).toString().c_str() : "",
+             macStr(d.mac).c_str(), vendorOf(d.mac), d.name, d.info, isnan(d.rssiF) ? 0 : (int)d.rssiF,
+             (int)d.upRate, (int)d.dnRate, isKnown(d.mac) ? 1 : 0);
+    out += b;
+  }
+  return out;
+}
 bool exportDevices() {
   if (!sdOk && !sdInit()) return false;
   devSnapshot();
   String fn = sdNextName("devices", "csv");
-  File f = SD.open(fn, FILE_WRITE);
-  if (!f) return false;
-  f.println("ip,mac,vendor,name,info,rssi,up_Bps,down_Bps,known");
-  for (int i = 0; i < devViewN; i++) {
-    Dev &d = devView[i];
-    f.printf("%s,%s,%s,\"%s\",\"%s\",%d,%d,%d,%d\n", d.ip ? IPAddress(d.ip).toString().c_str() : "",
-             macStr(d.mac).c_str(), vendorOf(d.mac), d.name, d.info, isnan(d.rssiF) ? 0 : (int)d.rssiF,
-             (int)d.upRate, (int)d.dnRate, isKnown(d.mac) ? 1 : 0);
-  }
-  f.close();
+  String out = devicesCsv();
+  if (!sdWriteText(fn, out)) return false;
   toast("Saved " + fn.substring(fn.lastIndexOf('/') + 1), C_GOOD);
   return true;
 }

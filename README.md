@@ -61,9 +61,13 @@ The main menu is a carousel of sections — swipe with `,` `/`, open with `Enter
 - **Sensors** — reads Xiaomi / pvvx / ATC / BTHome thermometers.
 
 ### Infrared
-- **TV Remote** — power, volume, channels, menu navigation and digits for Samsung, LG, Sony, Philips (RC5/RC6), Panasonic and Toshiba.
-- **Find my TV** — sends POWER for every brand in turn; press `Enter` when your TV reacts and the brand is saved.
-- **Code / Scan** — send any NEC, Samsung, Sony, RC5, RC6 or Panasonic code, or scan all commands to find codes for unknown devices.
+Built-in database of **366 TV remotes from 108 brands** (generated from [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB), CC0).
+Protocols match Flipper Zero: NEC, NECext, NEC42, Samsung32, SIRC 12/15/20, RC5/RC5X, RC6, Kaseikyo (Panasonic), RCA, Pioneer and raw signals.
+- **TV Remote** — power, volume, channels, D-pad, menu/home/back, digits; `Tab` opens extra keys (info, guide, play/pause, Netflix, YouTube, color keys…). `B` picks the brand, `N` the next remote of that brand.
+- **Find my TV** — sends every known POWER code in turn; press `Enter` when the TV reacts and the matching remote is selected.
+- **Universal** — fires every known code for POWER, MUTE, VOL±, CH± or INPUT (plus a Flipper `tv.ir` from the SD card, if present).
+- **SD .ir files** — opens Flipper / Bruce `.ir` files from `/DeviceAnalyzer/ir/`, `/infrared/`, `/IR/` or `/BruceIR/`; `Tab` sends all signals with the same name. `U` downloads the Flipper universal library (TV, audio, projector, AC) over WiFi.
+- **Code / Scan** — send any code (same address/command as in `.ir` files) or scan all commands for an address.
 
 ### System
 - **Settings** — sound, brightness, ping rate, distance calibration, tracker alarm, screen flip, SD card, known devices, saved WiFi.
@@ -71,7 +75,22 @@ The main menu is a carousel of sections — swipe with `,` `/`, open with `Enter
 
 ## SD card
 
-Files go to `/DeviceAnalyzer/`: `events.csv`, `presence.csv`, device exports and `.pcap` captures.
+FAT32 and exFAT cards are supported. Logs go to `/DeviceAnalyzer/`:
+
+| File | Content |
+|---|---|
+| `events.csv` | every event with date and time |
+| `alerts.csv` | warnings and alerts only |
+| `suspects.csv` | why a device was flagged (MAC, IP, reason, details) |
+| `presence.csv` | devices joining and leaving the network |
+| `focus.csv` | deep-monitor verdicts every 20 s |
+| `devices_now.csv` | snapshot of all devices, refreshed every 5 min |
+| `sessions.csv` | boots (version, reset reason, card info) and time sync |
+| `exports/` | device and BLE exports |
+| `pcap/` | packet captures |
+| `ir/` | your `.ir` remotes, `ir/universal/` for the downloaded library |
+
+Logs rotate at 4 MB.
 
 ## Limitations
 
@@ -93,9 +112,11 @@ src/
   air.cpp       air monitor and pcap
   ble.cpp       BLE scanner, BLE guard, sensors
   df.cpp        gyro direction finder
-  ir.cpp        IR encoder (RMT) and remotes
+  ir.cpp        IR transmitter (RMT), protocol encoders, remotes, .ir files
+  ir_db.h       built-in TV remote database (generated)
   probe.cpp     port scan and HTTP banner
   store.cpp     settings, saved WiFi, SD, event log
   ui.cpp        drawing helpers, icons, input
 include/app.h   shared declarations
+tools/gen_ir_db.py  regenerates src/ir_db.h from a Flipper-IRDB checkout
 ```
