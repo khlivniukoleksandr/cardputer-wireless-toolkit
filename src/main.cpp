@@ -31,6 +31,8 @@ void go(Screen n) {
   if (o == n) return;
   Serial.printf("  go| %d -> %d\n", (int)o, (int)n);
   if (o == S_AIR) airStop();
+  if (o == S_SOUND) soundLeave();
+  if (o == S_MOTION) motionLeave();
   if (o == S_DIAG) diagStop();
   auto pingScr = [](Screen s) { return s == S_TRACK || s == S_INFO || s == S_DF; };
   if (pingScr(o) && !pingScr(n)) pingStop(pTrack);
@@ -39,6 +41,8 @@ void go(Screen n) {
   if (isBleScreen(o) && !isBleScreen(n)) { bleStop(); wifiResume(); }
   scr = n;
   if (n == S_AIR) airStart();
+  if (n == S_SOUND) soundEnter();
+  if (n == S_MOTION) motionEnter();
   if (n == S_DIAG) diagStart();
   if (isBleScreen(n) && !isBleScreen(o)) { wifiSuspend(); delay(50); bleStart(); }
   if ((n == S_TRACK || n == S_DF) && targetType == T_WIFI && targetIp && !pTrack.h) pingStart(pTrack, targetIp, cfg.pingRate);
@@ -154,6 +158,8 @@ void loop() {
       case S_IRCUSTOM: irCustomInput(in); break;
       case S_IRUNI: irUniInput(in); break;
       case S_IRFILES: irFilesInput(in); break;
+      case S_SOUND: soundInput(in); break;
+      case S_MOTION: motionInput(in); break;
     }
   }
 
@@ -166,6 +172,8 @@ void loop() {
   focusTick();
   irCustomTick();
   irUniTick();
+  soundTick();
+  motionTick();
   static uint32_t lastSec = 0;
   if (now - lastSec >= 1000) {
     lastSec = now;
@@ -203,6 +211,8 @@ void loop() {
       case S_IRCUSTOM: drawIRCustom(); break;
       case S_IRUNI: drawIRUni(); break;
       case S_IRFILES: drawIRFiles(); break;
+      case S_SOUND: drawSound(); break;
+      case S_MOTION: drawMotion(); break;
     }
     drawToast();
     canvas.pushSprite(&M5Cardputer.Display, 0, 0);
@@ -211,6 +221,9 @@ void loop() {
   static uint32_t lastLog = 0;
   if (now - lastLog >= 5000) {
     lastLog = now;
+#ifdef HW_DIAG
+    if (scr == S_MOTION) { extern void motionDiag(); motionDiag(); }
+#endif
     Serial.printf("[%lus] scr=%d wifi=%d devs=%d arp=%d%% tgt=%d heap=%u min=%u ble=%d/%d adv=%lu air=%d/%d\n",
                   (unsigned long)(now / 1000), (int)scr, (int)conn, (int)devCount, (int)arpProgress,
                   (int)targetType, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),

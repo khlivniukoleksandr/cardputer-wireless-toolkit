@@ -66,7 +66,7 @@ Protocols match Flipper Zero: NEC, NECext, NEC42, Samsung32, SIRC 12/15/20, RC5/
 - **TV Remote** — power, volume, channels, D-pad, menu/home/back, digits; `Tab` opens extra keys (info, guide, play/pause, Netflix, YouTube, color keys…). `B` picks the brand, `N` the next remote of that brand.
 - **Find my TV** — sends every known POWER code in turn; press `Enter` when the TV reacts and the matching remote is selected.
 - **Universal** — fires every known code for POWER, MUTE, VOL±, CH± or INPUT (plus a Flipper `tv.ir` from the SD card, if present).
-- **SD .ir files** — opens Flipper / Bruce `.ir` files from `/DeviceAnalyzer/ir/`, `/infrared/`, `/IR/` or `/BruceIR/`; `Tab` sends all signals with the same name. `U` downloads the Flipper universal library (TV, audio, projector, AC) over WiFi.
+- **SD .ir files** — opens Flipper / Bruce `.ir` files from `/DeviceAnalyzer/ir/`, `/infrared/`, `/IR/` or `/BruceIR/`; `Tab` sends all signals with the same name. The Flipper universal library (`tv.ir`, `audio.ir`, `projector.ir`, `ac.ir` from `applications/main/infrared/resources/infrared/assets` of the Flipper firmware) can go to `/DeviceAnalyzer/ir/universal/`.
 - **Code / Scan** — send any code (same address/command as in `.ir` files) or scan all commands for an address.
 
 ### System
@@ -88,7 +88,7 @@ FAT32 and exFAT cards are supported. Logs go to `/DeviceAnalyzer/`:
 | `sessions.csv` | boots (version, reset reason, card info) and time sync |
 | `exports/` | device and BLE exports |
 | `pcap/` | packet captures |
-| `ir/` | your `.ir` remotes, `ir/universal/` for the downloaded library |
+| `ir/` | your `.ir` remotes, `ir/universal/` for the Flipper universal library |
 
 Logs rotate at 4 MB.
 

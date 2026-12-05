@@ -5,10 +5,8 @@
 // і вбудована база Flipper-IRDB (src/ir_db.h).
 #include "app.h"
 #include "ir_db.h"
-#include <HTTPClient.h>
 #include <algorithm>
 #include <WiFi.h>
-#include <WiFiClientSecure.h>
 
 static const int IR_PIN = 44;
 
@@ -831,76 +829,6 @@ static bool sendSig(const IrSig &s) {
   return sendParsed(s.proto, s.addr, s.cmd);
 }
 
-// ---- завантаження універсальної бази Flipper (на SD, по WiFi) ----
-static bool downloadLib(String &msg) {
-  if (!sdOk) { msg = "No SD card"; return false; }
-  if (WiFi.status() != WL_CONNECTED) { msg = "Connect to WiFi first"; return false; }
-  const char *files[] = {"tv", "audio", "projector", "ac"};
-  int got = 0;
-  // TLS потребує ~40 КБ: на час завантаження вимикаємо сніфер і ARP
-  snifferEnable(false);
-  arpStop();
-  delay(300);
-  // екранний буфер (65 КБ) звільняємо, прогрес малюємо прямо на дисплей
-  canvas.deleteSprite();
-  auto &D = M5Cardputer.Display;
-  D.fillScreen(C_BG);
-  D.setFont(&fonts::Font2);
-  D.setTextDatum(middle_center);
-  D.setTextColor(C_ACCENT2, C_BG);
-  D.drawString("DOWNLOAD IR LIBRARY", W / 2, 20);
-  D.setTextColor(C_DIM, C_BG);
-  D.setFont(&fonts::Font0);
-  D.drawString("Flipper Zero universal remotes -> SD", W / 2, 38);
-  int row = 0;
-  for (auto f : files) {
-    D.setFont(&fonts::Font2);
-    D.setTextDatum(middle_left);
-    D.setTextColor(C_TEXT, C_BG);
-    D.drawString(String(f) + ".ir", 40, 60 + row * 16);
-    WiFiClientSecure cl;
-    cl.setInsecure();
-    HTTPClient http;
-    String url = String("https://raw.githubusercontent.com/flipperdevices/flipperzero-firmware/dev/applications/main/"
-                        "infrared/resources/infrared/assets/") + f + ".ir";
-    if (!http.begin(cl, url)) continue;
-    int code = http.GET();
-    if (code == 200) {
-      String path = String(APP_DIR) + "/ir/universal/" + f + ".ir";
-      if (sdStreamOpen(path)) {
-        WiFiClient *st = http.getStreamPtr();
-        int left = http.getSize();
-        uint8_t buf[1024];
-        uint32_t t0 = millis();
-        while (http.connected() && (left > 0 || left == -1) && millis() - t0 < 60000) {
-          int a = st->available();
-          if (!a) { delay(5); continue; }
-          int r = st->readBytes(buf, min(a, (int)sizeof(buf)));
-          if (r <= 0) break;
-          sdStreamWrite(buf, r);
-          if (left > 0) left -= r;
-        }
-        sdStreamClose();
-        if (left <= 0) got++;
-        else code = -2;
-      }
-    }
-    char eb[100] = "";
-    if (code < 0) cl.lastError(eb, sizeof(eb));
-    Serial.printf("IR lib %s: HTTP %d heap=%u %s\n", f, code, (unsigned)ESP.getFreeHeap(), eb);
-    http.end();
-    D.setTextDatum(middle_right);
-    D.setTextColor(code == 200 ? C_GOOD : C_BAD, C_BG);
-    D.drawString(code == 200 ? "OK" : "fail " + String(code), 200, 60 + row * 16);
-    row++;
-  }
-  canvas.createSprite(W, H);
-  if (WiFi.status() == WL_CONNECTED) snifferEnable(true);
-  msg = String(got) + "/4 files saved to ir/universal";
-  logEvent(EV_INFO, "IR", "Downloaded Flipper IR library: %d/4 files", got);
-  return got > 0;
-}
-
 // ---- екран файлів ----
 static std::vector<String> irFiles;
 struct SigMeta {
@@ -1079,7 +1007,7 @@ void drawIRUni() {
     canvas.setTextColor(C_TEXT);
     canvas.drawString(String(n) + " built-in codes" + (uSdFile.length() ? " + SD " + uSdFile.substring(uSdFile.lastIndexOf('/') + 1) : ""), 4, 78);
     canvas.setTextColor(C_DIM);
-    if (!uSdFile.length()) canvas.drawString("More: put Flipper tv.ir on SD (SD files: U)", 4, 92);
+    if (!uSdFile.length()) canvas.drawString("More: put Flipper tv.ir on SD (ir/)", 4, 92);
     else canvas.drawString("Works on most TVs, ~3-4 codes per second", 4, 92);
     drawHint("arrows:key Enter:start `:back");
     return;
@@ -1137,9 +1065,9 @@ void drawIRFiles() {
       canvas.drawString("/DeviceAnalyzer/ir/  or  /infrared/", 4, 48);
       canvas.setTextColor(C_DIM);
       canvas.drawString("e.g. github.com/Lucaslhm/Flipper-IRDB", 4, 62);
-      canvas.drawString("or press U to download the Flipper", 4, 80);
-      canvas.drawString("universal library (TV, audio, AC) via WiFi.", 4, 92);
-      drawHint("U:download R:rescan `:back");
+      canvas.drawString("Flipper universal library: flipperzero-", 4, 80);
+      canvas.drawString("firmware/.../infrared/assets/*.ir", 4, 92);
+      drawHint("R:rescan `:back");
       return;
     }
     const int rows = 7, y0 = HEAD_H + 2, rowH = 15;
@@ -1162,7 +1090,7 @@ void drawIRFiles() {
       canvas.drawString(fit(dir, 70), 224, y + rowH / 2);
     }
     drawScrollbar(fTop, rows, n, y0, rows * rowH);
-    drawHint("Enter:open U:download R:rescan `:back");
+    drawHint("Enter:open R:rescan `:back");
     return;
   }
   String nm = fCur.substring(fCur.lastIndexOf('/') + 1);
@@ -1219,13 +1147,6 @@ void irFilesInput(const Input &in) {
   }
   if (in.back) { go(S_MENU); return; }
   if (key(in, 'r')) { scanIrFiles(); toast(String(irFiles.size()) + " files"); return; }
-  if (key(in, 'u')) {
-    String msg;
-    bool ok = downloadLib(msg);
-    toast(msg, ok ? C_GOOD : C_BAD, 3000);
-    scanIrFiles();
-    return;
-  }
   int n = irFiles.size();
   if (!n) return;
   if (in.up) fSel = (fSel + n - 1) % n;

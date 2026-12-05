@@ -325,6 +325,18 @@ void drawMenuIcon(int idx, int cx, int cy, uint16_t c, uint16_t bg) {
       canvas.drawFastHLine(cx - 6, cy + 8, 14, c);
       for (int k = 0; k < 4; k++) canvas.fillRect(cx - 4 + k * 3, cy - 6, 2, 4, C_ACCENT2);
       break;
+    case 21:  // Sound — еквалайзер
+      for (int k = 0; k < 5; k++) {
+        int h = 4 + (int)(fabsf(sinf(millis() / 180.0f + k * 1.3f)) * 10);
+        canvas.fillRect(cx - 9 + k * 4, cy + 8 - h, 3, h, k == 4 ? C_BAD : c);
+      }
+      break;
+    case 22:  // Motion — бульбашковий рівень
+      canvas.drawRoundRect(cx - 10, cy - 4, 20, 9, 4, c);
+      canvas.fillCircle(cx + (int)(sinf(millis() / 500.0f) * 5), cy, 2, C_GOOD);
+      canvas.drawFastVLine(cx - 3, cy - 4, 9, c);
+      canvas.drawFastVLine(cx + 3, cy - 4, 9, c);
+      break;
     default:  // Settings — шестерня
       for (int k = 0; k < 8; k++) canvas.fillArc(cx, cy, 5, 8, k * 45 - 12, k * 45 + 12, c);
       canvas.fillCircle(cx, cy, 6, c);
@@ -430,6 +442,24 @@ void drawSectionIcon(int sec, int cx, int cy, float s, uint16_t c, uint16_t bg) 
       canvas.fillRoundRect(cx - S(2), cy - S(6), max(2, S(4)), S(11), S(2), c);
       canvas.fillCircle(cx, cy + S(7), max(1, S(2)), c);
       if ((millis() / 500) % 2 && suspectCount()) canvas.drawCircle(cx, cy, S(26), lerp565(c, bg, 0.5f));
+      break;
+    }
+    case 5: {  // Radio — щогла з хвилями
+      canvas.fillTriangle(cx, cy - S(8), cx - S(9), cy + S(18), cx + S(9), cy + S(18), c);
+      canvas.fillTriangle(cx, cy - S(1), cx - S(4), cy + S(16), cx + S(4), cy + S(16), bg);
+      canvas.fillCircle(cx, cy - S(10), max(2, S(4)), c);
+      for (int k = 0; k < 2; k++) {
+        canvas.fillArc(cx, cy - S(10), S(9 + k * 7), S(11 + k * 7), 300, 360 + 60, c);
+        canvas.fillArc(cx, cy - S(10), S(9 + k * 7), S(11 + k * 7), 120, 240, c);
+      }
+      break;
+    }
+    case 6: {  // Sensors — хвиля звуку
+      int w = S(22);
+      for (int x = -w; x < w; x++) {
+        float a = sinf(x * 0.35f / max(0.3f, s) + millis() / 200.0f) * S(12) * (1 - fabsf((float)x / w));
+        canvas.fillRect(cx + x, cy - (int)fabsf(a), 1, max(1, (int)fabsf(a) * 2), c);
+      }
       break;
     }
     default: {  // System — шестерня

@@ -38,6 +38,10 @@ static const MenuItem IT_ALERT[] = {
   {"Guard", "Live traffic of all devices", S_GUARD, 3, R_WIFI, A_SCREEN},
   {"Event log", "All events: alerts, joins (also on SD)", S_LOG, 10, R_NONE, A_SCREEN},
 };
+static const MenuItem IT_SENS[] = {
+  {"Sound", "Sound level, spectrum, ultrasonic beacons", S_SOUND, 21, R_NONE, A_SCREEN},
+  {"Motion", "Level, vibration meter, motion guard", S_MOTION, 22, R_NONE, A_SCREEN},
+};
 static const MenuItem IT_SYS[] = {
   {"Settings", "Sound, screen, calibration, data", S_SETTINGS, 11, R_NONE, A_SCREEN},
   {"Launcher", "Exit to bmorcelli Launcher", S_MENU, 16, R_NONE, A_LAUNCHER},
@@ -47,9 +51,10 @@ static const Section SECTIONS[] = {
   {"Alerts", 0xF8A2, 4, IT_ALERT, 4},
   {"Bluetooth", 0x7B5F, 1, IT_BLE, 5},
   {"Infrared", 0xFA20, 2, IT_IR, 5},
+  {"Sensors", 0x9E7F, 6, IT_SENS, sizeof(IT_SENS) / sizeof(MenuItem)},
   {"System", 0x2E8B, 3, IT_SYS, 2},
 };
-static const int NSEC = 5;
+static const int NSEC = sizeof(SECTIONS) / sizeof(Section);
 static int secSel = 0, menuLevel = 0;
 static int itemSel[NSEC] = {0}, itemTop[NSEC] = {0};
 static float carPos = 0;     // анімована позиція каруселі
@@ -69,6 +74,8 @@ static String secStatus(int sec) {
       if (n) return String(n) + " suspect" + (n > 1 ? "s" : "") + (focusActive() ? ", deep mon ON" : "");
       return alertCounter ? String(alertCounter) + " new event(s)" : String("all clear");
     }
+    case 5: return String("GPS, LoRa, sub-GHz, ESP-NOW");
+    case 6: return String("sound, motion, environment");
     default: return String("settings, launcher");
   }
 }
