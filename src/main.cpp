@@ -11,6 +11,9 @@
  * BLE       — сканер Bluetooth LE + трекер
  * BLEGuard  — детектор BLE-спаму (Flipper тощо) і трекерів-"хвостів" (AirTag/SmartTag/Tile)
  * Sensors   — BLE-термометри (pvvx/ATC/BTHome/MiBeacon)
+ * IR        — пульт ТВ (366 пультів), Find my TV, універсальний, .ir з SD
+ * Radio     — GPS, вардрайвінг (WiGLE), LoRa-чат Meshtastic, sub-GHz сканер, ESP-NOW чат (Cap LoRa868)
+ * Датчики   — шумомір/спектр/ультразвукові маячки, рівень/вібрація/сторож, Grove ENV
  * Log       — журнал подій (також /DeviceAnalyzer/*.csv на SD)
  * Settings  — звук, екран, калібрування, вихід у Launcher
  *
@@ -40,15 +43,17 @@ void go(Screen n) {
   if (pingScr(o) && !pingScr(n)) pingStop(pTrack);
   if (o == S_DF) dfLeave();
   if (o == S_FOCUS) focusLeave();
-  if (isBleScreen(o) && !isBleScreen(n)) { bleStop(); wifiResume(); }
+  if (isBleScreen(o) && !isBleScreen(n)) { bleStop(); wifiResume(); gpsSuspend(false); }
   scr = n;
   if (n == S_AIR) airStart();
   if (n == S_SOUND) soundEnter();
   if (n == S_MOTION) motionEnter();
   if (n == S_LORA) loraEnter();
+  if (n == S_ENV) envEnter();
+  if (n == S_NOW) nowEnter();
   if (n == S_SUBGHZ) subghzEnter();
   if (n == S_DIAG) diagStart();
-  if (isBleScreen(n) && !isBleScreen(o)) { wifiSuspend(); delay(50); bleStart(); }
+  if (isBleScreen(n) && !isBleScreen(o)) { wifiSuspend(); gpsSuspend(true); delay(50); bleStart(); }
   if ((n == S_TRACK || n == S_DF) && targetType == T_WIFI && targetIp && !pTrack.h) pingStart(pTrack, targetIp, cfg.pingRate);
   if (n == S_DF) dfEnter();
   if (n == S_FOCUS) focusEnter();
@@ -67,7 +72,7 @@ static void drawSplash() {
   canvas.drawString("Device Analyzer", W / 2, 104);
   canvas.setFont(&fonts::Font0);
   canvas.setTextColor(C_DIM);
-  canvas.drawString("v" APP_VERSION "  WiFi + BLE security toolkit", W / 2, 124);
+  canvas.drawString("v" APP_VERSION "  WiFi BLE IR LoRa toolkit", W / 2, 124);
   canvas.setTextDatum(top_left);
   canvas.pushSprite(&M5Cardputer.Display, 0, 0);
 }
@@ -169,6 +174,8 @@ void loop() {
       case S_GPS: gpsInput(in); break;
       case S_WARDRIVE: wardriveInput(in); break;
       case S_LORA: loraInput(in); break;
+      case S_ENV: envInput(in); break;
+      case S_NOW: nowInput(in); break;
       case S_SUBGHZ: subghzInput(in); break;
     }
   }
@@ -188,6 +195,8 @@ void loop() {
   wardriveTick();
   loraTick();
   subghzTick();
+  envTick();
+  nowTick();
   static uint32_t lastSec = 0;
   if (now - lastSec >= 1000) {
     lastSec = now;
@@ -230,6 +239,8 @@ void loop() {
       case S_GPS: drawGps(); break;
       case S_WARDRIVE: drawWardrive(); break;
       case S_LORA: drawLora(); break;
+      case S_ENV: drawEnv(); break;
+      case S_NOW: drawNow(); break;
       case S_SUBGHZ: drawSubghz(); break;
     }
     drawToast();
@@ -242,6 +253,8 @@ void loop() {
 #ifdef HW_DIAG
     if (scr == S_MOTION) { extern void motionDiag(); motionDiag(); }
     { extern void gpsDiag(); gpsDiag(); extern void loraDiag(); loraDiag(); }
+    if (scr == S_ENV) { extern void envDiag(); envDiag(); }
+    if (scr == S_NOW) { extern void nowDiag(); nowDiag(); }
 #endif
     Serial.printf("[%lus] scr=%d wifi=%d devs=%d arp=%d%% tgt=%d heap=%u min=%u ble=%d/%d adv=%lu air=%d/%d\n",
                   (unsigned long)(now / 1000), (int)scr, (int)conn, (int)devCount, (int)arpProgress,

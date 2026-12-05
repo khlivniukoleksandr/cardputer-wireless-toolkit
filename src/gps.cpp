@@ -102,7 +102,7 @@ static void parse(char *s) {
 
 static void trackTick();
 void gpsInit() {
-  Serial1.setRxBufferSize(2048);
+  Serial1.setRxBufferSize(1024);
   Serial1.begin(115200, SERIAL_8N1, 15, 13);
 }
 
@@ -129,6 +129,15 @@ void gpsTick() {
 }
 
 bool gpsOk() { return gpsPresent; }
+
+// на BLE-екранах купи обмаль: звільнити UART-драйвер GPS (~2.5 КБ)
+void gpsSuspend(bool s) {
+  static bool susp = false;
+  if (s == susp) return;
+  susp = s;
+  if (s) Serial1.end();
+  else gpsInit();
+}
 
 String gpsStatusLine() {
   if (!gpsPresent) return "no GPS module";

@@ -43,10 +43,12 @@ static const MenuItem IT_RADIO[] = {
   {"Wardriving", "Map WiFi networks with GPS (WiGLE)", S_WARDRIVE, 24, R_NONE, A_SCREEN},
   {"LoRa chat", "Meshtastic-compatible text chat, nodes", S_LORA, 25, R_NONE, A_SCREEN},
   {"Sub-GHz", "868/433 MHz spectrum, waterfall, bursts", S_SUBGHZ, 26, R_NONE, A_SCREEN},
+  {"ESP-NOW chat", "Talk to other Cardputers, no router", S_NOW, 28, R_NONE, A_SCREEN},
 };
 static const MenuItem IT_SENS[] = {
   {"Sound", "Sound level, spectrum, ultrasonic beacons", S_SOUND, 21, R_NONE, A_SCREEN},
   {"Motion", "Level, vibration meter, motion guard", S_MOTION, 22, R_NONE, A_SCREEN},
+  {"Environment", "Grove ENV/CO2/light sensors, auto-detect", S_ENV, 27, R_NONE, A_SCREEN},
 };
 static const MenuItem IT_SYS[] = {
   {"Settings", "Sound, screen, calibration, data", S_SETTINGS, 11, R_NONE, A_SCREEN},
@@ -82,7 +84,11 @@ static String secStatus(int sec) {
       return alertCounter ? String(alertCounter) + " new event(s)" : String("all clear");
     }
     case 5: return loraStatusLine();
-    case 6: return String("sound, motion, environment");
+    case 6: {
+      if (motionGuardActive()) return "MOTION GUARD ARMED";
+      String e = envStatusLine();
+      return e.length() ? e : String("sound, motion, environment");
+    }
     default: return String("settings, launcher");
   }
 }

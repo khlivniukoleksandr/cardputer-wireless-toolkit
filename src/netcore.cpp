@@ -732,13 +732,17 @@ static void resolverTask(void *) {
   WiFiUDP u;
   u.begin(50123);
   uint8_t b[300];
-  // 1) SSDP M-SEARCH (відповіді unicast на наш порт)
-  const char *ms = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n";
+  // 1) SSDP M-SEARCH (відповіді unicast на наш порт). Лише rootdevice: ssdp:all давав
+  //    десятки відповідей від кожного пристрою і з'їдав ~27 КБ купи
+  const char *ms = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: upnp:rootdevice\r\n\r\n";
   for (int k = 0; k < 2; k++) {
     u.beginPacket(IPAddress(239, 255, 255, 250), 1900);
     u.write((const uint8_t *)ms, strlen(ms));
     u.endPacket();
-    delay(100);
+    for (int k = 0; k < 10; k++) {
+      while (u.parsePacket()) u.flush();
+      delay(10);
+    }
   }
   // 2) mDNS перелік сервісів (legacy unicast → відповіді на наш порт)
   int n = dnsQuery(b, "_services._dns-sd._udp.local", 12, 0x1234);
@@ -766,12 +770,16 @@ static void resolverTask(void *) {
     u.beginPacket(IPAddress(ip), 137);
     u.write(nb, 50);
     u.endPacket();
-    delay(15);
+    // вичитувати чергу одразу: інакше десятки відповідей (по ~1.6 КБ) з'їдають купу
+    for (int k = 0; k < 3; k++) {
+      while (u.parsePacket()) u.flush();
+      delay(5);
+    }
   }
   // чекаємо відповіді (їх розбирає перехоплювач)
-  for (int t = 0; t < 30; t++) {
+  for (int t = 0; t < 300; t++) {
     while (u.parsePacket()) u.flush();
-    delay(100);
+    delay(10);
   }
   u.stop();
   // 4) опис UPnP-пристроїв
