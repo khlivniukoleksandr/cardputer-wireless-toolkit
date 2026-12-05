@@ -8,7 +8,7 @@
 #include "esp_wifi.h"
 #include "ping/ping_sock.h"
 
-#define APP_VERSION "3.1"
+#define APP_VERSION "3.2"
 #define APP_DIR "/DeviceAnalyzer"
 
 // ============================ UI ============================
@@ -60,7 +60,8 @@ bool key(const Input &in, char c);  // нечутливо до регістру
 // ========================= ЕКРАНИ ==========================
 enum Screen : uint8_t {
   S_MENU, S_WIFI, S_PASS, S_CONNECT, S_DEVICES, S_TRACK, S_INFO, S_GUARD, S_AIR, S_CAM,
-  S_DIAG, S_BLE, S_BLEGUARD, S_SENSORS, S_LOG, S_SETTINGS, S_DF, S_IR, S_IRFIND, S_IRCUSTOM, S_ALERTS, S_FOCUS
+  S_DIAG, S_BLE, S_BLEGUARD, S_SENSORS, S_LOG, S_SETTINGS, S_DF, S_IR, S_IRFIND, S_IRCUSTOM, S_ALERTS, S_FOCUS,
+  S_IRUNI, S_IRFILES
 };
 extern Screen scr;
 void go(Screen s);
@@ -87,6 +88,8 @@ void drawFocus();     void focusInput(const Input &in);
 void drawIR();        void irInput(const Input &in);
 void drawIRFind();    void irFindInput(const Input &in);
 void drawIRCustom();  void irCustomInput(const Input &in);
+void drawIRUni();     void irUniInput(const Input &in);
+void drawIRFiles();   void irFilesInput(const Input &in);
 void wifiScanBegin(); void wifiScanPoll();
 extern bool wifiScanning;
 
@@ -128,8 +131,25 @@ int knownCount();
 // SD-карта
 extern bool sdOk;
 bool sdInit();
-void sdAppend(const char *file, const String &line);
+bool sdAppend(const char *file, const String &line, const char *header = nullptr);
+bool sdWriteText(const String &path, const String &text);
 String sdNextName(const char *prefix, const char *ext);
+String sdInfo();
+bool sdStreamOpen(const String &path);
+bool sdStreamWrite(const uint8_t *d, size_t n);
+void sdStreamFlush();
+void sdStreamClose();
+int sdListFiles(const char *dir, const char *ext, std::vector<String> &out);
+bool sdReadLines(const String &path, bool (*cb)(const char *line, void *ctx), void *ctx);
+String isoTime();
+bool sdReadOpen(const String &path);
+int sdReadBuf(uint8_t *b, int n);
+bool sdReadSeek(uint32_t pos);
+uint32_t sdReadSize();
+void sdReadClose();
+bool sdExists(const String &path);
+void sdQueue(const char *file, const char *line, const char *header = nullptr);
+String devicesCsv();
 
 // журнал подій
 enum Sev : uint8_t { EV_INFO = 0, EV_WARN = 1, EV_ALERT = 2 };
@@ -299,6 +319,9 @@ const char *irBrandName();
 void irFindEnter();
 void irFindTick();
 void irCustomTick();
+void irUniTick();
+void irUniEnter();
+void irFilesEnter();
 
 // ======================= АНАЛІЗ ПРИСТРОЮ =======================
 extern volatile bool probeRunning;

@@ -1,7 +1,8 @@
 // Налаштування, паролі, відомі пристрої, SD-карта, журнал подій, вихід у Launcher
 #include "app.h"
 #include <Preferences.h>
-#include <SD.h>
+#include <WiFi.h>
+#include <SdFat.h>
 #include <SPI.h>
 #include <stdarg.h>
 #include <time.h>
@@ -143,37 +144,233 @@ int knownCount() { return knownN; }
 
 // ---------------- SD-карта ----------------
 bool sdOk = false;
-static SPIClass sdSpi(HSPI);
+// FSPI = SPI2: дисплей ADV сидить на SPI3 (у Arduino для S3 це "HSPI") — спільна шина вішала екран
+static SPIClass sdSpi(FSPI);
+static SdFs sdfs;
+static SemaphoreHandle_t sdMtx = nullptr;
+static FsFile sdStream;
+static String sdDesc = "none";
+
+struct SdLock {
+  SdLock() { if (!sdMtx) sdMtx = xSemaphoreCreateRecursiveMutex(); xSemaphoreTakeRecursive(sdMtx, portMAX_DELAY); }
+  ~SdLock() { xSemaphoreGiveRecursive(sdMtx); }
+};
+
+static String fullPath(const char *file) {
+  if (file[0] == '/') return file;
+  return String(APP_DIR) + "/" + file;
+}
+static void ensureDirFor(const String &path) {
+  int s = path.lastIndexOf('/');
+  if (s > 0) {
+    String dir = path.substring(0, s);
+    if (!sdfs.exists(dir.c_str())) sdfs.mkdir(dir.c_str(), true);
+  }
+}
+
+// SdFat: читає і FAT32, і exFAT (стандартна SD-бібліотека Arduino exFAT не підтримує)
 bool sdInit() {
-  // Cardputer ADV: GPIO5 у HIGH для сумісності SD (як у Launcher)
-  pinMode(5, OUTPUT);
-  digitalWrite(5, HIGH);
-  SD.end();
+  SdLock l;
+  if (sdStream.isOpen()) sdStream.close();
+  sdfs.end();
   sdSpi.end();
+  pinMode(5, OUTPUT);  // Cardputer ADV: як у Launcher
+  digitalWrite(5, HIGH);
   sdSpi.begin(40, 39, 14, 12);
-  sdOk = SD.begin(12, sdSpi, 20000000);
-  if (!sdOk) sdOk = SD.begin(12, sdSpi, 4000000);  // повільніші карти
-  if (sdOk && !SD.exists(APP_DIR)) SD.mkdir(APP_DIR);
-  Serial.printf("SD: %s", sdOk ? "OK" : "not found");
-  if (sdOk) Serial.printf(" type=%d size=%lluMB", (int)SD.cardType(), SD.cardSize() / (1024 * 1024));
-  Serial.println();
+  const uint32_t speeds[3] = {SD_SCK_MHZ(25), SD_SCK_MHZ(10), SD_SCK_MHZ(4)};
+  sdOk = false;
+  for (uint32_t sp : speeds) {
+    if (sdfs.begin(SdSpiConfig(12, DEDICATED_SPI, sp, &sdSpi))) { sdOk = true; break; }
+  }
+  if (sdOk) {
+    if (!sdfs.exists(APP_DIR)) sdfs.mkdir(APP_DIR);
+    uint8_t ft = sdfs.fatType();
+    uint64_t total = (uint64_t)sdfs.clusterCount() * sdfs.bytesPerCluster();
+    int32_t fc = sdfs.freeClusterCount();
+    uint64_t freeB = fc >= 0 ? (uint64_t)fc * sdfs.bytesPerCluster() : 0;
+    char b[48];
+    snprintf(b, sizeof(b), "%s %.1fGB, %.1fGB free", ft == FAT_TYPE_EXFAT ? "exFAT" : ft == 32 ? "FAT32" : "FAT16",
+             total / 1e9, freeB / 1e9);
+    sdDesc = b;
+    Serial.printf("SD: OK %s\n", b);
+  } else {
+    sdDesc = "none";
+    Serial.printf("SD: not found (err 0x%02X)\n", sdfs.sdErrorCode());
+  }
   return sdOk;
 }
-void sdAppend(const char *file, const String &line) {
-  if (!sdOk) return;
-  String path = String(APP_DIR) + "/" + file;
-  File f = SD.open(path, FILE_APPEND);
-  if (!f) { sdOk = false; return; }
-  f.println(line);
-  f.close();
-}
-String sdNextName(const char *prefix, const char *ext) {
-  for (int i = 1; i < 10000; i++) {
-    char b[64];
-    snprintf(b, sizeof(b), "%s/%s_%04d.%s", APP_DIR, prefix, i, ext);
-    if (!SD.exists(b)) return b;
+String sdInfo() { return sdDesc; }
+
+bool sdAppend(const char *file, const String &line, const char *header) {
+  if (!sdOk) return false;
+  SdLock l;
+  String path = fullPath(file);
+  ensureDirFor(path);
+  FsFile f;
+  if (!f.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND)) {
+    // карту могли вийняти й вставити — одна спроба перемонтувати
+    if (!sdInit() || !f.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND)) { sdOk = false; return false; }
   }
-  return String(APP_DIR) + "/" + prefix + "." + ext;
+  if (header && f.fileSize() == 0) { f.write(header, strlen(header)); f.write("\r\n", 2); }
+  f.write(line.c_str(), line.length());
+  f.write("\r\n", 2);
+  // ротація великих журналів
+  bool big = f.fileSize() > 4 * 1024 * 1024;
+  f.close();
+  if (big) {
+    for (int i = 1; i < 100; i++) {
+      String old = path.substring(0, path.lastIndexOf('.')) + "_" + String(i) + path.substring(path.lastIndexOf('.'));
+      if (!sdfs.exists(old.c_str())) { sdfs.rename(path.c_str(), old.c_str()); break; }
+    }
+  }
+  return true;
+}
+
+bool sdWriteText(const String &path, const String &text) {
+  if (!sdOk) return false;
+  SdLock l;
+  String p = fullPath(path.c_str());
+  ensureDirFor(p);
+  FsFile f;
+  if (!f.open(p.c_str(), O_WRONLY | O_CREAT | O_TRUNC)) return false;
+  size_t w = f.write(text.c_str(), text.length());
+  f.close();
+  return w == text.length();
+}
+
+// нове ім'я: /DeviceAnalyzer/<тека>/<prefix>_0001.<ext>  (pcap → pcap/, інше → exports/)
+String sdNextName(const char *prefix, const char *ext) {
+  SdLock l;
+  String dir = String(APP_DIR) + "/" + (strcmp(ext, "pcap") == 0 ? "pcap" : "exports");
+  if (sdOk && !sdfs.exists(dir.c_str())) sdfs.mkdir(dir.c_str(), true);
+  for (int i = 1; i < 10000; i++) {
+    char b[96];
+    snprintf(b, sizeof(b), "%s/%s_%04d.%s", dir.c_str(), prefix, i, ext);
+    if (!sdfs.exists(b)) return b;
+  }
+  return dir + "/" + prefix + "." + ext;
+}
+
+bool sdStreamOpen(const String &path) {
+  if (!sdOk) return false;
+  SdLock l;
+  if (sdStream.isOpen()) sdStream.close();
+  ensureDirFor(path);
+  return sdStream.open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
+}
+bool sdStreamWrite(const uint8_t *d, size_t n) {
+  SdLock l;
+  return sdStream.isOpen() && sdStream.write(d, n) == n;
+}
+void sdStreamFlush() {
+  SdLock l;
+  if (sdStream.isOpen()) sdStream.sync();
+}
+void sdStreamClose() {
+  SdLock l;
+  if (sdStream.isOpen()) sdStream.close();
+}
+
+// список файлів з розширенням (для .ir), з підтеками
+static void listDir(const String &dir, const char *ext, std::vector<String> &out, int depth) {
+  FsFile d, e;
+  if (!d.open(dir.c_str())) return;
+  char name[96];
+  while (e.openNext(&d, O_RDONLY) && out.size() < 400) {
+    e.getName(name, sizeof(name));
+    String full = dir + (dir.endsWith("/") ? "" : "/") + name;
+    if (e.isDir()) { if (depth < 3 && name[0] != '.') listDir(full, ext, out, depth + 1); }
+    else {
+      String n = name;
+      n.toLowerCase();
+      if (n.endsWith(ext) && name[0] != '.') out.push_back(full);
+    }
+    e.close();
+  }
+  d.close();
+}
+int sdListFiles(const char *dir, const char *ext, std::vector<String> &out) {
+  if (!sdOk) return 0;
+  SdLock l;
+  if (!sdfs.exists(dir)) return 0;
+  size_t before = out.size();
+  listDir(dir, ext, out, 0);
+  return out.size() - before;
+}
+
+// послідовне читання одного файлу (ІЧ-бази): відкрити, читати блоками, переходити на позицію
+static FsFile sdRd;
+bool sdReadOpen(const String &path) {
+  if (!sdOk) return false;
+  SdLock l;
+  if (sdRd.isOpen()) sdRd.close();
+  return sdRd.open(path.c_str(), O_RDONLY);
+}
+int sdReadBuf(uint8_t *b, int n) {
+  SdLock l;
+  return sdRd.isOpen() ? sdRd.read(b, n) : -1;
+}
+bool sdReadSeek(uint32_t pos) {
+  SdLock l;
+  return sdRd.isOpen() && sdRd.seekSet(pos);
+}
+uint32_t sdReadSize() {
+  SdLock l;
+  return sdRd.isOpen() ? sdRd.fileSize() : 0;
+}
+void sdReadClose() {
+  SdLock l;
+  if (sdRd.isOpen()) sdRd.close();
+}
+bool sdExists(const String &path) {
+  if (!sdOk) return false;
+  SdLock l;
+  return sdfs.exists(path.c_str());
+}
+
+// читання текстового файлу рядок за рядком; cb повертає false, щоб зупинитись
+bool sdReadLines(const String &path, bool (*cb)(const char *line, void *ctx), void *ctx) {
+  if (!sdOk) return false;
+  SdLock l;
+  FsFile f;
+  if (!f.open(path.c_str(), O_RDONLY)) return false;
+  char line[512];
+  while (f.available()) {
+    int n = f.fgets(line, sizeof(line));
+    if (n <= 0) break;
+    while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+    if (!cb(line, ctx)) break;
+  }
+  f.close();
+  return true;
+}
+
+// черга записів на SD з будь-якого завдання (сніфер, lwIP): пише loop()
+struct SdQ { char file[20]; char header[64]; char line[200]; };
+static SdQ sdq[16];
+static volatile int sdqH = 0, sdqT = 0;
+static portMUX_TYPE sdqMux = portMUX_INITIALIZER_UNLOCKED;
+void sdQueue(const char *file, const char *line, const char *header) {
+  if (!sdOk) return;
+  portENTER_CRITICAL(&sdqMux);
+  if (sdqH - sdqT < 16) {
+    SdQ &q = sdq[sdqH % 16];
+    strlcpy(q.file, file, sizeof(q.file));
+    strlcpy(q.header, header ? header : "", sizeof(q.header));
+    strlcpy(q.line, line, sizeof(q.line));
+    sdqH = sdqH + 1;
+  }
+  portEXIT_CRITICAL(&sdqMux);
+}
+static void sdQueueDrain() {
+  while (sdqT != sdqH) {
+    SdQ q;
+    portENTER_CRITICAL(&sdqMux);
+    q = sdq[sdqT % 16];
+    sdqT = sdqT + 1;
+    portEXIT_CRITICAL(&sdqMux);
+    sdAppend(q.file, q.line, q.header[0] ? q.header : nullptr);
+  }
 }
 
 // ---------------- час ----------------
@@ -181,6 +378,18 @@ bool timeSynced() { return time(nullptr) > 1700000000; }
 uint32_t nowStamp(bool &epoch) {
   epoch = timeSynced();
   return epoch ? (uint32_t)time(nullptr) : millis() / 1000;
+}
+String isoTime() {
+  bool ep;
+  uint32_t t = nowStamp(ep);
+  char b[24];
+  if (ep) {
+    time_t tt = t;
+    struct tm tmv;
+    localtime_r(&tt, &tmv);
+    strftime(b, sizeof(b), "%Y-%m-%d %H:%M:%S", &tmv);
+  } else snprintf(b, sizeof(b), "uptime+%lus", (unsigned long)t);
+  return b;
 }
 String timeStr(uint32_t t, bool epoch) {
   char b[16];
@@ -250,11 +459,35 @@ void eventsService() {
       const char *sv = e.sev == EV_ALERT ? "ALERT" : e.sev == EV_WARN ? "WARN" : "info";
       String line = timeStr(e.t, e.epoch) + "," + sv + "," + e.cat + ",\"" + e.msg + "\"";
       Serial.println("[EVENT] " + line);
-      sdAppend("events.csv", line);
+      String dt;
+      if (e.epoch) {
+        time_t tt = e.t;
+        struct tm tmv;
+        localtime_r(&tt, &tmv);
+        char b[24];
+        strftime(b, sizeof(b), "%Y-%m-%d %H:%M:%S", &tmv);
+        dt = b;
+      } else dt = "uptime+" + String(e.t) + "s";
+      String msg = e.msg;
+      msg.replace("\"", "'");
+      sdAppend("events.csv", dt + "," + sv + "," + e.cat + ",\"" + msg + "\"", "datetime,severity,category,message");
+      if (e.sev >= EV_WARN) sdAppend("alerts.csv", dt + "," + sv + "," + e.cat + ",\"" + msg + "\"", "datetime,severity,category,message");
       if (e.sev == EV_ALERT) toast(String("! ") + e.msg, C_BAD, 3500);
       else if (e.sev == EV_WARN) toast(e.msg, C_WARN, 2500);
     }
     done++;
+  }
+  sdQueueDrain();
+  // знімок усіх пристроїв мережі кожні 5 хв (перезаписується) + перший раз після синхронізації часу
+  static uint32_t lastSnap = 0;
+  static bool synced = false;
+  if (sdOk && WiFi.status() == WL_CONNECTED && (millis() - lastSnap > 300000 || (!synced && timeSynced()))) {
+    if (timeSynced() && !synced) {
+      synced = true;
+      sdAppend("sessions.csv", isoTime() + ",time synced,,", "datetime,event,version,detail");
+    }
+    lastSnap = millis();
+    sdWriteText("devices_now.csv", "# snapshot " + isoTime() + "\r\n" + devicesCsv());
   }
   if (pendingAlarm && millis() - lastAlarm > 4000) {
     pendingAlarm = 0;

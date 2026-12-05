@@ -68,6 +68,21 @@ void suspectMark(const uint8_t *mac, uint32_t ip, uint8_t reason, const char *de
   portEXIT_CRITICAL(&susMux);
   susLogPending = reason + 1;
   memcpy(susLogMac, mac, 6);
+  {
+    // запис на SD — поза критичною секцією (localtime_r бере блокування)
+    static uint32_t lastLog[SR_COUNT];
+    static uint8_t lastMac[SR_COUNT][6];
+    if (now - lastLog[reason] > 30000 || !lastLog[reason] || memcmp(lastMac[reason], mac, 6)) {
+      lastLog[reason] = now ? now : 1;
+      memcpy(lastMac[reason], mac, 6);
+      char ln[200];
+      char ipb[16] = "";
+      if (ip) snprintf(ipb, sizeof(ipb), "%u.%u.%u.%u", (unsigned)(ip & 255), (unsigned)(ip >> 8 & 255), (unsigned)(ip >> 16 & 255), (unsigned)(ip >> 24));
+      snprintf(ln, sizeof(ln), "%s,%02X:%02X:%02X:%02X:%02X:%02X,%s,%s,\"%s\"", isoTime().c_str(), mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
+               ipb, REASONS[reason].tag, detail ? detail : "");
+      sdQueue("suspects.csv", ln, "datetime,mac,ip,reason,detail");
+    }
+  }
 }
 
 int suspectCount() { return susN; }
@@ -325,7 +340,20 @@ void focusTick() {
     if (secs % 20 == 0) {
       std::vector<String> V;
       focusVerdict(V);
-      for (auto &x : V) Serial.println("  verdict| " + x);
+      String all;
+      for (auto &x : V) {
+        Serial.println("  verdict| " + x);
+        if (all.length()) all += " | ";
+        all += x;
+      }
+      all.replace("\"", "'");
+      char ln[60];
+      snprintf(ln, sizeof(ln), "%lu,%lu,%lu,%lu,%d", (unsigned long)ub, (unsigned long)up, (unsigned long)db,
+               (unsigned long)s.retry, (int)secs);
+      uint8_t fm[6] = {0};
+      focusMacOf(fm);
+      sdAppend("focus.csv", isoTime() + "," + macStr(fm) + "," + ln + ",\"" + all + "\"",
+               "datetime,mac,up_Bps,up_pps,down_Bps,retries,monitored_s,verdict");
     }
     Serial.printf("  focus| %ds up=%luB/s pps=%lu dn=%luB/s act=%lu%% bursts=%d data=%lu null=%lu mgmt=%lu retry=%lu arpReq=%lu tgts=%d dhcp=%lu mdns=%lu ssdp=%lu v6=%lu udp=%lu tome=%lu ping=%lu rssi=%d\n",
                   (int)secs, (unsigned long)ub, (unsigned long)up, (unsigned long)db, (unsigned long)(activeSecs * 100 / secs), burstN,

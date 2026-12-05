@@ -1,7 +1,6 @@
 // AIR MONITOR: стрибки по каналах 1–13, аналізатор каналів, список мереж,
 // детектори deauth-флуду, beacon-спаму, Evil Twin; запис .pcap на SD.
 #include "app.h"
-#include <SD.h>
 
 bool airActive = false;
 
@@ -239,7 +238,6 @@ static uint8_t *pcRing = nullptr;
 static const uint32_t PC_SIZE = 24 * 1024;
 static volatile uint32_t pcHead = 0, pcTail = 0;  // байтові лічильники
 static portMUX_TYPE pcMux = portMUX_INITIALIZER_UNLOCKED;
-static File pcF;
 static volatile bool pcStop = false;
 static TaskHandle_t pcTask = nullptr;
 
@@ -273,15 +271,14 @@ static void pcWriter(void *) {
     for (uint32_t k = 0; k < n; k++) chunk[k] = pcRing[(pcTail + k) % PC_SIZE];
     pcTail = pcTail + n;
     portEXIT_CRITICAL(&pcMux);
-    if (n) pcF.write(chunk, n);
-    if (millis() - lastFlush > 1000) { pcF.flush(); lastFlush = millis(); }
+    if (n) sdStreamWrite(chunk, n);
+    if (millis() - lastFlush > 1000) { sdStreamFlush(); lastFlush = millis(); }
     if (!n) {
       if (pcStop) break;
       delay(30);
     }
   }
-  pcF.flush();
-  pcF.close();
+  sdStreamClose();
   pcTask = nullptr;
   vTaskDelete(nullptr);
 }
@@ -292,10 +289,9 @@ bool pcapStart(const char *tag) {
   pcRing = (uint8_t *)malloc(PC_SIZE);
   if (!pcRing) { toast("No memory", C_BAD); return false; }
   pcapFile = sdNextName(tag, "pcap");
-  pcF = SD.open(pcapFile, FILE_WRITE);
-  if (!pcF) { free(pcRing); pcRing = nullptr; toast("SD write error", C_BAD); return false; }
+  if (!sdStreamOpen(pcapFile)) { free(pcRing); pcRing = nullptr; toast("SD write error", C_BAD); return false; }
   uint32_t gh[6] = {0xa1b2c3d4, 0x00040002, 0, 0, 512, 105};  // LINKTYPE_IEEE802_11
-  pcF.write((uint8_t *)gh, 24);
+  sdStreamWrite((uint8_t *)gh, 24);
   pcHead = pcTail = 0;
   pcapFrames = pcapDrops = 0;
   pcStop = false;
