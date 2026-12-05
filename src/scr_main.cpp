@@ -38,6 +38,12 @@ static const MenuItem IT_ALERT[] = {
   {"Guard", "Live traffic of all devices", S_GUARD, 3, R_WIFI, A_SCREEN},
   {"Event log", "All events: alerts, joins (also on SD)", S_LOG, 10, R_NONE, A_SCREEN},
 };
+static const MenuItem IT_RADIO[] = {
+  {"GPS", "Position, satellites, track log", S_GPS, 23, R_NONE, A_SCREEN},
+  {"Wardriving", "Map WiFi networks with GPS (WiGLE)", S_WARDRIVE, 24, R_NONE, A_SCREEN},
+  {"LoRa chat", "Meshtastic-compatible text chat, nodes", S_LORA, 25, R_NONE, A_SCREEN},
+  {"Sub-GHz", "868/433 MHz spectrum, waterfall, bursts", S_SUBGHZ, 26, R_NONE, A_SCREEN},
+};
 static const MenuItem IT_SENS[] = {
   {"Sound", "Sound level, spectrum, ultrasonic beacons", S_SOUND, 21, R_NONE, A_SCREEN},
   {"Motion", "Level, vibration meter, motion guard", S_MOTION, 22, R_NONE, A_SCREEN},
@@ -51,6 +57,7 @@ static const Section SECTIONS[] = {
   {"Alerts", 0xF8A2, 4, IT_ALERT, 4},
   {"Bluetooth", 0x7B5F, 1, IT_BLE, 5},
   {"Infrared", 0xFA20, 2, IT_IR, 5},
+  {"Radio", 0xFD20, 5, IT_RADIO, sizeof(IT_RADIO) / sizeof(MenuItem)},
   {"Sensors", 0x9E7F, 6, IT_SENS, sizeof(IT_SENS) / sizeof(MenuItem)},
   {"System", 0x2E8B, 3, IT_SYS, 2},
 };
@@ -74,7 +81,7 @@ static String secStatus(int sec) {
       if (n) return String(n) + " suspect" + (n > 1 ? "s" : "") + (focusActive() ? ", deep mon ON" : "");
       return alertCounter ? String(alertCounter) + " new event(s)" : String("all clear");
     }
-    case 5: return String("GPS, LoRa, sub-GHz, ESP-NOW");
+    case 5: return loraStatusLine();
     case 6: return String("sound, motion, environment");
     default: return String("settings, launcher");
   }

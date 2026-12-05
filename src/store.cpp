@@ -156,6 +156,11 @@ struct SdLock {
   ~SdLock() { xSemaphoreGiveRecursive(sdMtx); }
 };
 
+// шина спільна з LoRa (Cap LoRa868: NSS G5) — RadioLib бере той самий м'ютекс
+SPIClass &sdBus() { return sdSpi; }
+void sdBusLock() { if (!sdMtx) sdMtx = xSemaphoreCreateRecursiveMutex(); xSemaphoreTakeRecursive(sdMtx, portMAX_DELAY); }
+void sdBusUnlock() { xSemaphoreGiveRecursive(sdMtx); }
+
 static String fullPath(const char *file) {
   if (file[0] == '/') return file;
   return String(APP_DIR) + "/" + file;
@@ -180,7 +185,7 @@ bool sdInit() {
   const uint32_t speeds[3] = {SD_SCK_MHZ(25), SD_SCK_MHZ(10), SD_SCK_MHZ(4)};
   sdOk = false;
   for (uint32_t sp : speeds) {
-    if (sdfs.begin(SdSpiConfig(12, DEDICATED_SPI, sp, &sdSpi))) { sdOk = true; break; }
+    if (sdfs.begin(SdSpiConfig(12, SHARED_SPI, sp, &sdSpi))) { sdOk = true; break; }
   }
   if (sdOk) {
     if (!sdfs.exists(APP_DIR)) sdfs.mkdir(APP_DIR);

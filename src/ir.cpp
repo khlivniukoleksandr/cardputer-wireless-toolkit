@@ -255,7 +255,12 @@ static bool sendDb(uint16_t ci) {
   const IrdbCode &c = IRDB_CODES[ci];
   if (c.proto != P_RAW) return sendParsed(c.proto, c.addr, c.cmd);
   pul.clear();
-  for (uint16_t i = 0; i < c.cmd; i++) put(!(i & 1), IRDB_RAW[c.addr + i]);
+  const uint8_t *r = IRDB_RAW + c.addr;
+  for (uint16_t i = 0; i < c.cmd; i++) {
+    uint32_t v = *r++;
+    if (v == 255) { v = r[0] | (r[1] << 8); r += 2; }
+    put(!(i & 1), v * 10);
+  }
   return sendRawPul(c.khz * 1000, 0.33f);
 }
 static String codeDesc(uint16_t ci) {

@@ -33,6 +33,8 @@ void go(Screen n) {
   if (o == S_AIR) airStop();
   if (o == S_SOUND) soundLeave();
   if (o == S_MOTION) motionLeave();
+  if (o == S_WARDRIVE) wardriveLeave();
+  if (o == S_SUBGHZ) subghzLeave();
   if (o == S_DIAG) diagStop();
   auto pingScr = [](Screen s) { return s == S_TRACK || s == S_INFO || s == S_DF; };
   if (pingScr(o) && !pingScr(n)) pingStop(pTrack);
@@ -43,6 +45,8 @@ void go(Screen n) {
   if (n == S_AIR) airStart();
   if (n == S_SOUND) soundEnter();
   if (n == S_MOTION) motionEnter();
+  if (n == S_LORA) loraEnter();
+  if (n == S_SUBGHZ) subghzEnter();
   if (n == S_DIAG) diagStart();
   if (isBleScreen(n) && !isBleScreen(o)) { wifiSuspend(); delay(50); bleStart(); }
   if ((n == S_TRACK || n == S_DF) && targetType == T_WIFI && targetIp && !pTrack.h) pingStart(pTrack, targetIp, cfg.pingRate);
@@ -102,6 +106,8 @@ void setup() {
              "datetime,event,version,detail");
   }
   imuInit();
+  gpsInit();
+  loraInit();
   netInit();
   logEvent(EV_INFO, "BOOT", "Device Analyzer v%s, SD %s, %d saved WiFi", APP_VERSION, sdOk ? "ok" : "none",
            (int)creds.size());
@@ -160,6 +166,10 @@ void loop() {
       case S_IRFILES: irFilesInput(in); break;
       case S_SOUND: soundInput(in); break;
       case S_MOTION: motionInput(in); break;
+      case S_GPS: gpsInput(in); break;
+      case S_WARDRIVE: wardriveInput(in); break;
+      case S_LORA: loraInput(in); break;
+      case S_SUBGHZ: subghzInput(in); break;
     }
   }
 
@@ -174,6 +184,10 @@ void loop() {
   irUniTick();
   soundTick();
   motionTick();
+  gpsTick();
+  wardriveTick();
+  loraTick();
+  subghzTick();
   static uint32_t lastSec = 0;
   if (now - lastSec >= 1000) {
     lastSec = now;
@@ -213,6 +227,10 @@ void loop() {
       case S_IRFILES: drawIRFiles(); break;
       case S_SOUND: drawSound(); break;
       case S_MOTION: drawMotion(); break;
+      case S_GPS: drawGps(); break;
+      case S_WARDRIVE: drawWardrive(); break;
+      case S_LORA: drawLora(); break;
+      case S_SUBGHZ: drawSubghz(); break;
     }
     drawToast();
     canvas.pushSprite(&M5Cardputer.Display, 0, 0);
@@ -223,6 +241,7 @@ void loop() {
     lastLog = now;
 #ifdef HW_DIAG
     if (scr == S_MOTION) { extern void motionDiag(); motionDiag(); }
+    { extern void gpsDiag(); gpsDiag(); extern void loraDiag(); loraDiag(); }
 #endif
     Serial.printf("[%lus] scr=%d wifi=%d devs=%d arp=%d%% tgt=%d heap=%u min=%u ble=%d/%d adv=%lu air=%d/%d\n",
                   (unsigned long)(now / 1000), (int)scr, (int)conn, (int)devCount, (int)arpProgress,
