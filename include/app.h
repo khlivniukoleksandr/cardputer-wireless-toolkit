@@ -97,6 +97,26 @@ void drawMotion();    void motionInput(const Input &in);
 void motionEnter(); void motionLeave(); void motionTick();
 bool motionGuardActive();
 void nowBroadcastAlert(const char *msg);
+// GPS
+struct GpsData {
+  bool fix = false;
+  uint8_t quality = 0, satsUsed = 0, satsView = 0;
+  double lat = 0, lon = 0;
+  float alt = 0, speedKmh = 0, course = 0, hdop = 99;
+  int64_t utc = 0;
+  uint32_t lastFix = 0;
+};
+extern GpsData gps;
+void gpsInit(); void gpsTick(); bool gpsOk(); String gpsStatusLine();
+double distanceM(double lat1, double lon1, double lat2, double lon2);
+void drawGps();       void gpsInput(const Input &in);
+void drawWardrive();  void wardriveInput(const Input &in);
+void wardriveTick(); void wardriveLeave();
+// LoRa / sub-GHz (SX1262)
+void loraInit(); void loraTick(); bool loraPresent(); String loraStatusLine();
+void drawLora();      void loraInput(const Input &in);  void loraEnter();
+void drawSubghz();    void subghzInput(const Input &in);
+void subghzEnter(); void subghzLeave(); void subghzTick();
 void wifiScanBegin(); void wifiScanPoll();
 extern bool wifiScanning;
 

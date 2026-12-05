@@ -135,19 +135,25 @@ def main():
     L.append("#include <stdint.h>")
     L.append(f"#define IRDB_KEYS {len(KEYS)}")
     L.append("static const char *const IRDB_KEY_NAME[IRDB_KEYS] = {" + ", ".join(f'"{k}"' for k in KEYS) + "};")
-    L.append("// proto: індекс у списку протоколів Flipper; 255 = raw (addr = зсув у IRDB_RAW, cmd = кількість, khz)")
+    L.append("// proto: індекс у списку протоколів Flipper; 255 = raw (addr = зсув у IRDB_RAW, cmd = кількість тривалостей, khz)")
+    L.append("// IRDB_RAW: байт v<255 -> v*10 мкс; 255 -> далі 2 байти (LE) *10 мкс")
     L.append("struct IrdbCode { uint8_t proto; uint8_t khz; uint16_t cmd; uint32_t addr; };")
     craw = []
     out_codes = []
     for c in codes:
         if c[0] == RAW:
             out_codes.append(f"{{255,{c[1]},{len(c[2])},{len(craw)}}}")
-            craw.extend(c[2])
+            for d in c[2]:
+                q = min(65535, (d + 5) // 10)
+                if q < 255:
+                    craw.append(q)
+                else:
+                    craw.extend([255, q & 255, q >> 8])
         else:
             out_codes.append(f"{{{c[0]},0,0x{c[2]:X},0x{c[1]:X}}}")
-    L.append(f"static const uint16_t IRDB_RAW[{max(1, len(craw))}] = {{")
-    for i in range(0, len(craw), 20):
-        L.append("  " + ",".join(map(str, craw[i:i + 20])) + ",")
+    L.append(f"static const uint8_t IRDB_RAW[{max(1, len(craw))}] = {{")
+    for i in range(0, len(craw), 32):
+        L.append("  " + ",".join(map(str, craw[i:i + 32])) + ",")
     L.append("};")
     L.append(f"static const IrdbCode IRDB_CODES[{len(codes)}] = {{")
     for i in range(0, len(out_codes), 6):

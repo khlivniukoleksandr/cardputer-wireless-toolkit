@@ -337,6 +337,28 @@ void drawMenuIcon(int idx, int cx, int cy, uint16_t c, uint16_t bg) {
       canvas.drawFastVLine(cx - 3, cy - 4, 9, c);
       canvas.drawFastVLine(cx + 3, cy - 4, 9, c);
       break;
+    case 23:  // GPS — супутник/мітка
+      canvas.fillCircle(cx, cy - 3, 6, c);
+      canvas.fillCircle(cx, cy - 3, 2, bg);
+      canvas.fillTriangle(cx - 5, cy, cx + 5, cy, cx, cy + 9, c);
+      break;
+    case 24:  // Wardriving — карта з точками
+      canvas.drawRect(cx - 9, cy - 7, 18, 14, c);
+      canvas.drawLine(cx - 9, cy + 2, cx + 9, cy - 3, c);
+      canvas.fillCircle(cx - 4, cy - 2, 2, C_GOOD);
+      canvas.fillCircle(cx + 4, cy + 3, 2, C_WARN);
+      break;
+    case 25:  // LoRa chat — бульбашка повідомлення
+      canvas.drawRoundRect(cx - 9, cy - 7, 18, 12, 3, c);
+      canvas.fillTriangle(cx - 5, cy + 4, cx - 1, cy + 4, cx - 6, cy + 9, c);
+      for (int k = -1; k <= 1; k++) canvas.fillCircle(cx + k * 5, cy - 1, 1, c);
+      break;
+    case 26:  // Sub-GHz — спектр
+      for (int k = 0; k < 7; k++) {
+        int h = 3 + (int)(6 * (1 + sinf(millis() / 300.0f + k * 1.3f)));
+        canvas.fillRect(cx - 10 + k * 3, cy + 8 - h, 2, h, k == 3 ? C_WARN : c);
+      }
+      break;
     default:  // Settings — шестерня
       for (int k = 0; k < 8; k++) canvas.fillArc(cx, cy, 5, 8, k * 45 - 12, k * 45 + 12, c);
       canvas.fillCircle(cx, cy, 6, c);
