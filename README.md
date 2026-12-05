@@ -49,7 +49,7 @@ The main menu is a carousel of sections — swipe with `,` `/`, open with `Enter
 - **Diagnostics** — router and internet ping, jitter, loss and DNS speed.
 
 ### Alerts
-- **Suspects** — devices flagged by the network guard, with a plain-language reason: ARP scan, MITM / ARP spoofing, rogue DHCP, IP conflict, traffic flood or spikes, nonstop IoT upload, new unknown device, DHCP loop, stuck WiFi link.
+- **Suspects** — devices flagged by the network guard, with a plain-language reason: ARP scan, MITM / ARP spoofing, rogue DHCP, IP conflict, traffic flood or spikes, nonstop IoT upload, DHCP loop, stuck WiFi link.
 - **Deep monitor** — watch one device as closely as possible: per-second traffic, packet sizes, frame types and retries, what it broadcasts, which IPs it looks for, periodic "phone home" bursts, open ports and an automatic verdict. Can record the device's frames to `.pcap`.
 - **Guard** — live top talkers of the whole network.
 - **Event log** — every event, also written to the SD card.

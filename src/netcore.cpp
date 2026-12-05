@@ -816,7 +816,6 @@ void guardTick() {
   A al[6];
   int an = 0;
   bool settle = now - connectedAt < 45000;  // перші 45 с лише навчаємось
-  int kn = knownCount();
   portENTER_CRITICAL(&devMux);
   for (int i = 0; i < devCount; i++) {
     Dev &d = devs[i];
@@ -852,11 +851,7 @@ void guardTick() {
       d.present = pres;
       if (!settle && an < 6) kind = kind ? kind : (pres ? 5 : 6);
     }
-    if (pres && kn > 0 && !d.newNotified && !isKnown(d.mac)) {
-      d.newNotified = true;
-      if (an < 6) kind = 7;
-    }
-    bool info = kind >= 5 && kind <= 7;  // join/left/new — без обмеження частоти
+    bool info = kind >= 5 && kind <= 6;  // join/left — без обмеження частоти
     if (kind && an < 6 && (info || !d.lastAlert || now - d.lastAlert > (kind == 8 ? 600000u : 120000u))) {
       if (!info) d.lastAlert = now;
       al[an].kind = kind;
@@ -916,11 +911,6 @@ void guardTick() {
         break;
       case 5: logEvent(EV_INFO, "JOIN", "%s online (%s)", who, vendorOf(a.mac)); break;
       case 6: logEvent(EV_INFO, "LEFT", "%s offline", who); break;
-      case 7:
-        snprintf(det, sizeof(det), "NEW device %s %s", who, vendorOf(a.mac));
-        logEvent(EV_ALERT, "NEW", "%s", det);
-        suspectMark(a.mac, a.ip, SR_NEW, det);
-        break;
     }
     if (a.kind == 5 || a.kind == 6) {
       String w = who;
