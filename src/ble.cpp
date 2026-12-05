@@ -209,6 +209,9 @@ void bleStart() {
   if (bleScanning) return;
   if (!bleInited) {
     esp_log_level_set("NimBLE", ESP_LOG_NONE);
+    Serial.printf("BLE start: heap=%u largest=%u internal=%u\n", (unsigned)ESP.getFreeHeap(),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     BTStatus st = BLE.begin("");
     if (!st) { toast("BLE init failed", C_BAD); Serial.printf("BLE init failed: %s\n", st.toString()); return; }
     bleInited = true;

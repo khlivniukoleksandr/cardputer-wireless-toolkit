@@ -27,7 +27,10 @@ static int vHistPos = 0;
 static uint32_t lastCap = 0;
 
 static void captureVibration() {
-  static float mag[VN], re[VN], im[VN];
+  float *mag = (float *)malloc(sizeof(float) * VN * 3);
+  if (!mag) return;
+  float *re = mag + VN, *im = mag + 2 * VN;
+  struct AutoFree { float *p; ~AutoFree() { free(p); } } fr{mag};
   int n = 0;
   uint32_t t0 = micros();
   float prev[3] = {NAN, NAN, NAN};
@@ -72,9 +75,6 @@ static void captureVibration() {
   vHist[vHistPos] = vRms;
   vHistPos = (vHistPos + 1) % 118;
 }
-
-// заглушка, доки нема ESP-NOW
-__attribute__((weak)) void nowBroadcastAlert(const char *) {}
 
 // ---------------- сторож ----------------
 enum GState : uint8_t { G_IDLE, G_PIN, G_ARMING, G_ARMED, G_ALARM };

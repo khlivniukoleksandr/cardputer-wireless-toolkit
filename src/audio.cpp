@@ -115,7 +115,7 @@ void soundLeave() {
 static void ultrasonic(uint32_t now) {
   // смуга 17–23.5 кГц: шукаємо вузькі піки над медіанним шумом
   int b0 = 17000 / BIN_HZ, b1 = min(N / 2 - 2, (int)(23500 / BIN_HZ));
-  static float tmp[160];
+  float tmp[160];  // на стеку: не тримати 640 Б статично
   int n = 0;
   for (int b = b0; b <= b1 && n < 160; b++) tmp[n++] = mag[b];
   std::sort(tmp, tmp + n);

@@ -2,8 +2,9 @@
 
 [![Build firmware](https://github.com/khlivniukoleksandr/cardputer-wireless-toolkit/actions/workflows/build.yml/badge.svg)](https://github.com/khlivniukoleksandr/cardputer-wireless-toolkit/actions/workflows/build.yml)
 
-**Device Analyzer** — a pocket WiFi / Bluetooth / IR toolkit for the **M5Stack Cardputer ADV** (ESP32-S3).
-Find devices on your network, walk to them by signal strength, spot suspicious behaviour, watch the air for attacks and control your TV — all from the Cardputer screen.
+**Device Analyzer** — a pocket WiFi / Bluetooth / IR / LoRa toolkit for the **M5Stack Cardputer ADV** (ESP32-S3).
+Find devices on your network, walk to them by signal strength, spot suspicious behaviour, watch the air for attacks, control your TV,
+map WiFi with GPS, chat over Meshtastic LoRa and use the built-in microphone and motion sensor — all from the Cardputer screen.
 
 > Detection and diagnostics only: the firmware never sends deauth, beacon spam or fake portals.
 > Use it on networks and devices you own or are allowed to test.
@@ -31,7 +32,7 @@ Tags like `v3.2` create a normal release.
 | `Enter` | open / select |
 | `` ` `` | back |
 | `Tab` | switch page / mode |
-| `1`–`5` | jump to a menu section |
+| `1`–`7` | jump to a menu section |
 
 Hints for the current screen are always shown at the bottom. The same keys work over the USB serial port.
 
@@ -69,6 +70,19 @@ Protocols match Flipper Zero: NEC, NECext, NEC42, Samsung32, SIRC 12/15/20, RC5/
 - **SD .ir files** — opens Flipper / Bruce `.ir` files from `/DeviceAnalyzer/ir/`, `/infrared/`, `/IR/` or `/BruceIR/`; `Tab` sends all signals with the same name. The Flipper universal library (`tv.ir`, `audio.ir`, `projector.ir`, `ac.ir` from `applications/main/infrared/resources/infrared/assets` of the Flipper firmware) can go to `/DeviceAnalyzer/ir/universal/`.
 - **Code / Scan** — send any code (same address/command as in `.ir` files) or scan all commands for an address.
 
+### Radio
+Needs the **M5Stack Cap LoRa868** (SX1262 LoRa + ATGM336H GPS) on the EXT port; ESP-NOW works without it.
+- **GPS** — fix, coordinates, altitude, speed, satellites with signal bars; `L` records a track to SD. Sets the clock when there is no internet time.
+- **Wardriving** — logs every WiFi network you pass with its GPS position in WiGLE CSV format (upload to wigle.net or open in QGIS / Google Earth).
+- **LoRa chat** — text chat compatible with **Meshtastic** (EU_868, default `LongFast` channel, 869.525 MHz). Shows nodes with RSSI/SNR, hops and distance; `N` announces the Cardputer, `P` shares your GPS position. Messages arrive in the background with a pop-up.
+- **Sub-GHz** — spectrum and waterfall of 863–870 MHz (`B` switches to 433 MHz): finds what transmits nearby (sensors, alarms, LoRaWAN, wireless meters) and logs every burst with frequency and band name.
+- **ESP-NOW chat** — talk to other Cardputers running this firmware without any router; motion-guard alarms from other units arrive here. Broadcast frames are not encrypted.
+
+### Sensors
+- **Sound** — sound level meter (dB, 30 s history), spectrum with waterfall, and an **ultrasonic beacon detector** (17–23.5 kHz) that flags tracking tones from TV ads and apps. It learns the constant background first; `R` re-learns.
+- **Motion** — bubble level and edge inclinometer (`Z` zero), **vibration meter** (mg RMS, peak, main frequency at ~380 Hz sampling) and **motion guard**: leave the Cardputer on your bag or door, any movement triggers a siren, a log entry and an ESP-NOW alert; disarm with your PIN.
+- **Environment** — auto-detects Grove port A sensors: SHT3x/SHT4x, BMP280/BME280, QMP6988 (ENV II/III/IV), SCD40/41 CO2, BH1750 light. Shows values, dew point and a graph, logs to SD every minute.
+
 ### System
 - **Settings** — sound, brightness, ping rate, distance calibration, tracker alarm, screen flip, SD card, known devices, saved WiFi.
 - **Launcher** — return to M5Launcher.
@@ -89,6 +103,14 @@ FAT32 and exFAT cards are supported. Logs go to `/DeviceAnalyzer/`:
 | `exports/` | device and BLE exports |
 | `pcap/` | packet captures |
 | `ir/` | your `.ir` remotes, `ir/universal/` for the Flipper universal library |
+| `exports/wigle_*.csv` | wardriving logs (WiGLE format) |
+| `exports/track_*.csv` | GPS tracks |
+| `lora_chat.csv`, `lora_nodes.csv` | Meshtastic messages and newly heard nodes |
+| `subghz.csv` | sub-GHz bursts (frequency, level, band) |
+| `espnow_chat.csv` | ESP-NOW messages |
+| `ultrasound.csv` | ultrasonic beacon detections |
+| `motion.csv` | motion guard alarms |
+| `env.csv` | Grove sensor readings, every minute |
 
 Logs rotate at 4 MB.
 
@@ -99,6 +121,10 @@ Logs rotate at 4 MB.
 - Payloads of other devices are WPA-encrypted; analysis uses frame metadata and broadcasts.
 - Without a compass the direction finder drifts ~10° per turn — do a fresh sweep every few metres.
 - Only 2.4 GHz networks.
+- The LoRa radio and the SD card share one SPI bus; both work, access is serialized.
+- LoRa chat uses the default public Meshtastic channel only (no private channels or direct-message encryption).
+- ESP-NOW units must be on the same WiFi channel (same router, or none connected = channel 1).
+- The built-in microphone rolls off above ~20 kHz, so very high ultrasonic tones may be missed.
 
 ## Project layout
 
@@ -114,6 +140,12 @@ src/
   df.cpp        gyro direction finder
   ir.cpp        IR transmitter (RMT), protocol encoders, remotes, .ir files
   ir_db.h       built-in TV remote database (generated)
+  audio.cpp     sound meter, spectrum, ultrasonic beacon detector, FFT
+  motion.cpp    level, vibration meter, motion guard
+  gps.cpp       NMEA parser, GPS screen, track log, WiGLE wardriving
+  lora.cpp      SX1262 on the shared SPI bus, Meshtastic chat, sub-GHz scanner
+  espnow.cpp    ESP-NOW chat and alerts
+  env.cpp       Grove I2C environment sensors
   probe.cpp     port scan and HTTP banner
   store.cpp     settings, saved WiFi, SD, event log
   ui.cpp        drawing helpers, icons, input

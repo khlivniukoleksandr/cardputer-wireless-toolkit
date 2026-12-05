@@ -531,10 +531,19 @@ String loraStatusLine() {
 
 // ---------------- sub-GHz сканер ----------------
 static const int SB = 118;  // смужок по 2 px
-static int8_t cur[SB], hold[SB];
-static float floorDb[SB];
-static uint8_t wfall[SB * 40];
-static uint32_t lastHit[SB];
+// буфери сканера (~6 КБ) — лише поки відкритий екран: купа потрібна BLE
+struct ScanBuf {
+  int8_t cur[SB], hold[SB];
+  float floorDb[SB];
+  uint32_t lastHit[SB];
+  uint8_t wfall[SB * 40];
+};
+static ScanBuf *sbuf = nullptr;
+#define cur (sbuf->cur)
+#define hold (sbuf->hold)
+#define floorDb (sbuf->floorDb)
+#define lastHit (sbuf->lastHit)
+#define wfall (sbuf->wfall)
 static uint8_t band = 0;  // 0: 863-870, 1: 433.05-434.79
 static const float BF0[2] = {863.0f, 433.05f}, BF1[2] = {870.0f, 434.79f};
 static int cursor = SB / 2;
@@ -557,6 +566,7 @@ static const char *bandLabel(float f) {
   return "SRD, voice";
 }
 static void scanReset() {
+  if (!sbuf) return;
   for (int i = 0; i < SB; i++) { cur[i] = hold[i] = -128; floorDb[i] = 0; lastHit[i] = 0; }
   memset(wfall, 0, sizeof(wfall));
   sweeps = bursts = 0;
@@ -565,6 +575,8 @@ static void scanReset() {
 
 void subghzEnter() {
   if (!loraOk) return;
+  if (!sbuf) sbuf = (ScanBuf *)calloc(1, sizeof(ScanBuf));
+  if (!sbuf) { toast("Low memory", C_BAD); return; }
   rmode = RM_SCAN;
   radio->standby();
   radio->setBandwidth(125.0);
@@ -573,12 +585,14 @@ void subghzEnter() {
   scanReset();
 }
 void subghzLeave() {
+  free(sbuf);
+  sbuf = nullptr;
   if (!loraOk) return;
   meshConfig();
 }
 
 void subghzTick() {
-  if (scr != S_SUBGHZ || rmode != RM_SCAN) return;
+  if (scr != S_SUBGHZ || rmode != RM_SCAN || !sbuf) return;
   static int pos = 0;
   static uint32_t sweepStart = 0;
   uint32_t t0 = millis();
@@ -625,7 +639,7 @@ void subghzTick() {
 void drawSubghz() {
   drawHeader(band ? "SUB-GHZ 433" : "SUB-GHZ 868");
   canvas.setFont(&fonts::Font0);
-  if (!loraOk) {
+  if (!loraOk || !sbuf) {
     canvas.setTextDatum(middle_center);
     canvas.setTextColor(C_BAD);
     canvas.drawString("SX1262 not found", W / 2, 60);
@@ -677,7 +691,7 @@ void loraDiag() {
   Serial.printf("  lora| ok=%d mode=%d node=!%08x hash=%02x rx=%lu other=%lu bad=%lu tx=%lu nodes=%u msgs=%u rssi=%d snr=%.1f",
                 loraOk, rmode, (unsigned)myNode, chHash, (unsigned long)rxPkts, (unsigned long)rxOther,
                 (unsigned long)rxBad, (unsigned long)txPkts, (unsigned)nodes.size(), (unsigned)msgs.size(), lastRssi, lastSnr);
-  if (rmode == RM_SCAN) {
+  if (rmode == RM_SCAN && sbuf) {
     int mx = 0;
     for (int i = 0; i < SB; i++) if (cur[i] > cur[mx]) mx = i;
     float fl = 0;

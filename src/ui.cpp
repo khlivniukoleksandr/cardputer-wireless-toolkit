@@ -359,6 +359,19 @@ void drawMenuIcon(int idx, int cx, int cy, uint16_t c, uint16_t bg) {
         canvas.fillRect(cx - 10 + k * 3, cy + 8 - h, 2, h, k == 3 ? C_WARN : c);
       }
       break;
+    case 27:  // Environment — термометр
+      canvas.drawRoundRect(cx - 2, cy - 9, 5, 13, 2, c);
+      canvas.fillCircle(cx, cy + 5, 4, c);
+      canvas.fillRect(cx - 1, cy - 3, 3, 6, C_WARN);
+      canvas.drawFastHLine(cx + 4, cy - 6, 3, c);
+      canvas.drawFastHLine(cx + 4, cy - 2, 3, c);
+      break;
+    case 28:  // ESP-NOW — два пристрої і хвилі
+      canvas.drawRect(cx - 10, cy - 3, 5, 8, c);
+      canvas.drawRect(cx + 6, cy - 3, 5, 8, c);
+      canvas.drawArc(cx, cy + 1, 4, 3, 220, 320, C_ACCENT2);
+      canvas.drawArc(cx, cy + 1, 8, 7, 230, 310, C_ACCENT2);
+      break;
     default:  // Settings — шестерня
       for (int k = 0; k < 8; k++) canvas.fillArc(cx, cy, 5, 8, k * 45 - 12, k * 45 + 12, c);
       canvas.fillCircle(cx, cy, 6, c);

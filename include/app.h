@@ -8,7 +8,7 @@
 #include "esp_wifi.h"
 #include "ping/ping_sock.h"
 
-#define APP_VERSION "3.2"
+#define APP_VERSION "3.3"
 #define APP_DIR "/DeviceAnalyzer"
 
 // ============================ UI ============================
@@ -107,7 +107,7 @@ struct GpsData {
   uint32_t lastFix = 0;
 };
 extern GpsData gps;
-void gpsInit(); void gpsTick(); bool gpsOk(); String gpsStatusLine();
+void gpsInit(); void gpsTick(); bool gpsOk(); String gpsStatusLine(); void gpsSuspend(bool s);
 double distanceM(double lat1, double lon1, double lat2, double lon2);
 void drawGps();       void gpsInput(const Input &in);
 void drawWardrive();  void wardriveInput(const Input &in);
@@ -117,6 +117,10 @@ void loraInit(); void loraTick(); bool loraPresent(); String loraStatusLine();
 void drawLora();      void loraInput(const Input &in);  void loraEnter();
 void drawSubghz();    void subghzInput(const Input &in);
 void subghzEnter(); void subghzLeave(); void subghzTick();
+// Grove ENV
+void drawEnv(); void envInput(const Input &in); void envEnter(); void envTick(); String envStatusLine();
+// ESP-NOW
+void drawNow(); void nowInput(const Input &in); void nowEnter(); void nowTick();
 void wifiScanBegin(); void wifiScanPoll();
 extern bool wifiScanning;
 
