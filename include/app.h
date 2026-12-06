@@ -8,7 +8,7 @@
 #include "esp_wifi.h"
 #include "ping/ping_sock.h"
 
-#define APP_VERSION "3.3"
+#define APP_VERSION "3.4"
 #define APP_DIR "/DeviceAnalyzer"
 
 // ============================ UI ============================
@@ -112,6 +112,8 @@ double distanceM(double lat1, double lon1, double lat2, double lon2);
 void drawGps();       void gpsInput(const Input &in);
 void drawWardrive();  void wardriveInput(const Input &in);
 void wardriveTick(); void wardriveLeave();
+void drawMap(); void mapInput(const Input &in); void mapEnter(); void mapTick(); bool mapActive();
+void loraForEachPos(void (*cb)(const char *name, double lat, double lon));
 // LoRa / sub-GHz (SX1262)
 void loraInit(); void loraTick(); bool loraPresent(); String loraStatusLine();
 void drawLora();      void loraInput(const Input &in);  void loraEnter();
@@ -179,6 +181,14 @@ bool sdReadSeek(uint32_t pos);
 uint32_t sdReadSize();
 void sdReadClose();
 bool sdExists(const String &path);
+bool sdRename(const String &from, const String &to);
+bool sdFOpen(int h, const String &path, bool write);  // h = 0..2
+int sdFRead(int h, uint8_t *b, int n);
+bool sdFWrite(int h, const uint8_t *b, size_t n);
+bool sdFSeek(int h, uint32_t pos);
+uint32_t sdFSize(int h);
+void sdFClose(int h);
+bool sdRemove(const String &path);
 void sdQueue(const char *file, const char *line, const char *header = nullptr);
 String devicesCsv();
 

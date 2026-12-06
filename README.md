@@ -73,6 +73,13 @@ Protocols match Flipper Zero: NEC, NECext, NEC42, Samsung32, SIRC 12/15/20, RC5/
 ### Radio
 Needs the **M5Stack Cap LoRa868** (SX1262 LoRa + ATGM336H GPS) on the EXT port; ESP-NOW works without it.
 - **GPS** — fix, coordinates, altitude, speed, satellites with signal bars; `L` records a track to SD. Sets the clock when there is no internet time.
+  `Tab` opens the **map**: your position with heading and accuracy circle, the trail of the last ~20 min and LoRa nodes that shared their position.
+  `+`/`-` zoom (2–17), arrows pan, `F` follows GPS again. With WiFi the tiles load by themselves (OpenTopoMap) and stay on the SD card,
+  so places you have seen also work offline. For an offline map of a whole area, run `tools/map_tiles.py` on a PC with the SD card inserted:
+
+  ```
+  python3 tools/map_tiles.py --sd /media/$USER/<card> --lat 50.45 --lon 30.52 --radius 3 --zoom 12-16
+  ```
 - **Wardriving** — logs every WiFi network you pass with its GPS position in WiGLE CSV format (upload to wigle.net or open in QGIS / Google Earth).
 - **LoRa chat** — text chat compatible with **Meshtastic** (EU_868, default `LongFast` channel, 869.525 MHz). Shows nodes with RSSI/SNR, hops and distance; `N` announces the Cardputer, `P` shares your GPS position. Messages arrive in the background with a pop-up.
 - **Sub-GHz** — spectrum and waterfall of 863–870 MHz (`B` switches to 433 MHz): finds what transmits nearby (sensors, alarms, LoRaWAN, wireless meters) and logs every burst with frequency and band name.
@@ -105,6 +112,7 @@ FAT32 and exFAT cards are supported. Logs go to `/DeviceAnalyzer/`:
 | `ir/` | your `.ir` remotes, `ir/universal/` for the Flipper universal library |
 | `exports/wigle_*.csv` | wardriving logs (WiGLE format) |
 | `exports/track_*.csv` | GPS tracks |
+| `map/Z/X/Y.565` | map tiles (cache and offline map), 128 KB each |
 | `lora_chat.csv`, `lora_nodes.csv` | Meshtastic messages and newly heard nodes |
 | `subghz.csv` | sub-GHz bursts (frequency, level, band) |
 | `espnow_chat.csv` | ESP-NOW messages |
@@ -125,6 +133,7 @@ Logs rotate at 4 MB.
 - LoRa chat uses the default public Meshtastic channel only (no private channels or direct-message encryption).
 - ESP-NOW units must be on the same WiFi channel (same router, or none connected = channel 1).
 - The built-in microphone rolls off above ~20 kHz, so very high ultrasonic tones may be missed.
+- HTTPS does not fit into the app partition, so online tiles come only from OpenTopoMap over plain HTTP. Each new tile pauses the screen for about a second while it is unpacked. Map data © OpenStreetMap contributors, SRTM; style © OpenTopoMap (CC-BY-SA).
 
 ## Project layout
 
@@ -143,6 +152,7 @@ src/
   audio.cpp     sound meter, spectrum, ultrasonic beacon detector, FFT
   motion.cpp    level, vibration meter, motion guard
   gps.cpp       NMEA parser, GPS screen, track log, WiGLE wardriving
+  map.cpp       GPS map: tile download, PNG unpacking, SD tile cache
   lora.cpp      SX1262 on the shared SPI bus, Meshtastic chat, sub-GHz scanner
   espnow.cpp    ESP-NOW chat and alerts
   env.cpp       Grove I2C environment sensors
@@ -151,4 +161,5 @@ src/
   ui.cpp        drawing helpers, icons, input
 include/app.h   shared declarations
 tools/gen_ir_db.py  regenerates src/ir_db.h from a Flipper-IRDB checkout
+tools/map_tiles.py  downloads an offline map area to the SD card
 ```

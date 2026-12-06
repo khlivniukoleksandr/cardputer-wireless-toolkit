@@ -305,6 +305,33 @@ int sdListFiles(const char *dir, const char *ext, std::vector<String> &out) {
 
 // послідовне читання одного файлу (ІЧ-бази): відкрити, читати блоками, переходити на позицію
 static FsFile sdRd;
+// окремі дескриптори (мапа: завантаження у фоні, декодування, читання тайлів)
+static FsFile fh[3];
+bool sdFOpen(int h, const String &path, bool write) {
+  if (!sdOk || h < 0 || h > 2) return false;
+  SdLock l;
+  if (fh[h].isOpen()) fh[h].close();
+  if (write) ensureDirFor(path);
+  return fh[h].open(path.c_str(), write ? (O_WRONLY | O_CREAT | O_TRUNC) : O_RDONLY);
+}
+int sdFRead(int h, uint8_t *b, int n) { SdLock l; return fh[h].isOpen() ? fh[h].read(b, n) : -1; }
+bool sdFWrite(int h, const uint8_t *b, size_t n) { SdLock l; return fh[h].isOpen() && fh[h].write(b, n) == n; }
+bool sdFSeek(int h, uint32_t pos) { SdLock l; return fh[h].isOpen() && fh[h].seekSet(pos); }
+uint32_t sdFSize(int h) { SdLock l; return fh[h].isOpen() ? fh[h].fileSize() : 0; }
+void sdFClose(int h) { SdLock l; if (fh[h].isOpen()) fh[h].close(); }
+
+bool sdRename(const String &from, const String &to) {
+  if (!sdOk) return false;
+  SdLock l;
+  if (sdfs.exists(to.c_str())) sdfs.remove(to.c_str());
+  return sdfs.rename(from.c_str(), to.c_str());
+}
+bool sdRemove(const String &path) {
+  if (!sdOk) return false;
+  SdLock l;
+  return sdfs.remove(path.c_str());
+}
+
 bool sdReadOpen(const String &path) {
   if (!sdOk) return false;
   SdLock l;

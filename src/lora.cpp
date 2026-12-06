@@ -524,6 +524,12 @@ void loraInput(const Input &in) {
   if (key(in, 'p')) toast(sendPosition() ? "Position sent" : "No GPS fix", gps.fix ? C_GOOD : C_BAD);
 }
 
+// вузли з координатами — для мапи
+void loraForEachPos(void (*cb)(const char *name, double lat, double lon)) {
+  for (auto &n : nodes)
+    if (n.pos) cb(n.sn, n.lat * 1e-7, n.lon * 1e-7);
+}
+
 String loraStatusLine() {
   if (!loraOk) return gpsStatusLine();
   return "LoRa " + String(nodes.size()) + " nodes, " + gpsStatusLine();
