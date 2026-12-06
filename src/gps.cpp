@@ -170,7 +170,11 @@ static void trackTick() {
   trackPts++;
 }
 
+static bool mapView = false;
+bool mapActive() { return scr == S_GPS && mapView; }
+
 void drawGps() {
+  if (mapView) { drawMap(); return; }
   drawHeader("GPS");
   canvas.setFont(&fonts::Font0);
   canvas.setTextDatum(top_left);
@@ -180,7 +184,7 @@ void drawGps() {
     canvas.drawString("No GPS data on G15/G13", W / 2, 50);
     canvas.setTextColor(C_DIM);
     canvas.drawString("Attach Cap LoRa868 (GPS) to the EXT port", W / 2, 66);
-    drawHint("`:back");
+    drawHint("Tab:map `:back");
     return;
   }
   uint16_t col = gps.fix ? C_GOOD : C_WARN;
@@ -222,11 +226,17 @@ void drawGps() {
   canvas.setTextDatum(top_right);
   canvas.drawString(trackOn ? "REC " + String(trackPts) + " pts " + String(trackDist / 1000, 2) + " km" : String("track off"), 236, 34);
   canvas.setTextDatum(top_left);
-  drawHint(trackOn ? "L:stop track `:back" : "L:record track to SD `:back");
+  drawHint(trackOn ? "Tab:map L:stop track `:back" : "Tab:map L:record track `:back");
 }
 
 void gpsInput(const Input &in) {
   if (in.back) { go(S_MENU); return; }
+  if (in.tab) {
+    mapView = !mapView;
+    if (mapView) { mapEnter(); toast("+/-:zoom  arrows:pan  F:follow", C_ACCENT, 2500); }
+    return;
+  }
+  if (mapView && !key(in, 'l')) { mapInput(in); return; }
   if (key(in, 'l')) {
     if (trackOn) {
       trackOn = false;

@@ -193,6 +193,7 @@ void loop() {
   motionTick();
   gpsTick();
   wardriveTick();
+  mapTick();
   loraTick();
   subghzTick();
   envTick();
@@ -208,7 +209,7 @@ void loop() {
   static uint32_t lastDraw = 0;
   if (now - lastDraw >= 40) {
     lastDraw = now;
-    canvas.fillSprite(C_BG);
+    if (!mapActive()) canvas.fillSprite(C_BG);  // мапа перемальовує себе сама, коли треба
     switch (scr) {
       case S_MENU: drawMenu(); break;
       case S_WIFI: drawWifiList(); break;
@@ -254,6 +255,7 @@ void loop() {
     if (scr == S_MOTION) { extern void motionDiag(); motionDiag(); }
     { extern void gpsDiag(); gpsDiag(); extern void loraDiag(); loraDiag(); }
     if (scr == S_ENV) { extern void envDiag(); envDiag(); }
+    if (mapActive()) { extern void mapDiag(); mapDiag(); }
     if (scr == S_NOW) { extern void nowDiag(); nowDiag(); }
 #endif
     Serial.printf("[%lus] scr=%d wifi=%d devs=%d arp=%d%% tgt=%d heap=%u min=%u ble=%d/%d adv=%lu air=%d/%d\n",
