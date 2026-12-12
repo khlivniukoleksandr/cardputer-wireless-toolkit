@@ -1,5 +1,4 @@
-// BLE: сканер, трекер, детектор BLE-спаму (Flipper/AppleJuice тощо),
-// детектор стеження (AirTag/SmartTag/Tile/Find My Device), датчики (pvvx/ATC/BTHome/MiBeacon).
+// BLE: сканер, трекер, спам, стеження (AirTag та інші), термометри
 #include "app.h"
 #include <BLE.h>
 
@@ -59,7 +58,7 @@ static int bleFindLocked(const uint8_t *a) {
   return -1;
 }
 
-// ------- розбір датчиків -------
+// Розбір датчиків
 static void parseSensor(BleDev &d, uint16_t uuid, const uint8_t *v, int l) {
   if (uuid == 0x181A && l == 13) {  // ATC1441
     d.temp10 = (int16_t)((v[6] << 8) | v[7]);
@@ -277,9 +276,7 @@ void bleTick() {
              macStr(f[k].a).c_str(), (unsigned long)f[k].mins);
 }
 
-// ============================================================
-//                          ЕКРАНИ
-// ============================================================
+// Екрани
 static BleDev bview[MAX_BLE];
 static int bviewN = 0;
 static int bSel = 0, bTop = 0, bFilter = 0;  // 0 всі, 1 трекери, 2 з іменем

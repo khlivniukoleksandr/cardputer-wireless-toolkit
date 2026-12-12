@@ -1,7 +1,7 @@
 // Екрани: пристрої, трекер, інфо, Guard, пошук камер, діагностика мережі
 #include "app.h"
 
-// ======================= ТРЕКЕР: ДАНІ =======================
+// Трекер: дані
 volatile uint8_t targetType = T_NONE;
 uint8_t targetMac[6];
 uint32_t targetIp = 0;
@@ -76,7 +76,7 @@ void openInfo(Screen back) {
   go(S_INFO);
 }
 
-// 75-й перцентиль вікна 1.5 с → фільтр Калмана
+// 75-й перцентиль вікна 1.5 с -> фільтр Калмана
 static void trackerUpdate() {
   uint32_t now = millis();
   static int8_t buf[SAMP_N];
@@ -151,7 +151,7 @@ void trackerTick() {
   }
 }
 
-// ======================= ЕКРАН: ПРИСТРОЇ =======================
+// Екран: пристрої
 static int devSel = 0, devTop = 0;
 static uint8_t devSort = 0;  // 0 сигнал, 1 IP, 2 трафік
 static int devOrder[MAX_DEV];
@@ -221,7 +221,7 @@ void drawDevices() {
                              : (d.name[0] && d.ip ? IPAddress(d.ip).toString() : macStr(d.mac));
     canvas.drawString(l2, 114, y + 12);
     if (kn) { canvas.setTextColor(C_GOOD); canvas.drawString("*", 106, y + 12); }
-    // підозріла активність за останні 10 хв — блимаюча точка
+    // підозріла активність за останні 10 хв - блимаюча точка
     if (d.suspT && now - d.suspT < 600000 && (now / 350) % 2)
       canvas.fillCircle(108, y + 6, 3, d.suspSev >= EV_ALERT ? C_BAD : C_WARN);
     bool heard = d.lastHeard && now - d.lastHeard < 15000 && !isnan(d.rssiF);
@@ -263,7 +263,7 @@ void devicesInput(const Input &in) {
   if (in.enter && d) { selectWifiTarget(*d); openTracker(); }
 }
 
-// ======================= ЕКРАН: ТРЕКЕР =======================
+// Екран: трекер
 static void drawGauge(int cx, int cy, int r0, int r1, float val, bool live) {
   canvas.fillArc(cx, cy, r0, r1, 180, 360, C_PANEL2);
   float t = constrain((val + 95.0f) / 60.0f, 0.0f, 1.0f);
@@ -400,7 +400,7 @@ void trackInput(const Input &in) {
   if (key(in, 'd')) openDF(S_TRACK);
 }
 
-// ======================= ЕКРАН: ІНФО =======================
+// Екран: інфо
 void drawInfo() {
   drawHeader("DEVICE INFO");
   probeTake(probeShown);
@@ -452,14 +452,13 @@ void infoInput(const Input &in) {
   if (key(in, 'k')) { addKnown(targetMac); toast("Marked as known", C_GOOD); }
 }
 
-// ======================= ЕКРАН: GUARD =======================
+// Екран: Guard
 static int gView = 0, gSel = 0, gTop = 0;
 
 void drawGuard() {
   devSnapshot();
   drawHeader(gView ? "GUARD: ALERTS" : "GUARD: TOP TALKERS");
   int online = 0, unknown = 0;
-  uint32_t now = millis();
   float totUp = 0, totDn = 0;
   for (int i = 0; i < devViewN; i++) {
     const Dev &d = devView[i];
@@ -560,7 +559,7 @@ void guardInput(const Input &in) {
   }
 }
 
-// ======================= ЕКРАН: ПОШУК КАМЕР =======================
+// Екран: пошук камер
 struct CamCand { int idx; float avg; float cont; float score; };
 static CamCand cams[MAX_DEV];
 static int camN = 0, camSel = 0, camTop = 0;
@@ -627,7 +626,7 @@ void camInput(const Input &in) {
   }
 }
 
-// ======================= ЕКРАН: ДІАГНОСТИКА =======================
+// Екран: діагностика
 static volatile bool dnsRun = false;
 static volatile uint32_t dnsLast = 0, dnsOk = 0, dnsFail = 0;
 static float dnsAvg = 0;

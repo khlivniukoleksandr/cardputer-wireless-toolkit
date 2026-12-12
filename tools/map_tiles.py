@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Offline map for Device Analyzer: downloads OpenTopoMap tiles for an area and writes them
-to the SD card as ready-to-draw RGB565 tiles (/DeviceAnalyzer/map/Z/X/Y.565).
-
-    python3 tools/map_tiles.py --sd /media/$USER/SDCARD --lat 50.45 --lon 30.52 --radius 3 --zoom 12-16
-    python3 tools/map_tiles.py --sd /media/$USER/SDCARD --bbox 50.40,30.40,50.50,30.65 --zoom 10-14
-
-Tiles: (c) OpenStreetMap contributors, SRTM | style (c) OpenTopoMap (CC-BY-SA).
-OpenTopoMap is run by volunteers: keep areas small, the script is rate limited and refuses
-more than --max tiles. Already present tiles are skipped. Only the Python standard library is used.
-"""
+# Downloads OpenTopoMap tiles for an area and puts them on the SD card
+# as RGB565 tiles that the Cardputer can draw directly (/DeviceAnalyzer/map/Z/X/Y.565).
+#
+#   python3 tools/map_tiles.py --sd /media/$USER/SDCARD --lat 50.45 --lon 30.52 --radius 3 --zoom 12-16
+#   python3 tools/map_tiles.py --sd /media/$USER/SDCARD --bbox 50.40,30.40,50.50,30.65 --zoom 10-14
+#
+# OpenTopoMap is run by volunteers, so keep areas small. Existing tiles are skipped.
+# Map data (c) OpenStreetMap contributors, SRTM, style (c) OpenTopoMap (CC-BY-SA).
 import argparse
 import math
 import os
@@ -29,8 +27,8 @@ def tile_xy(lat, lon, z):
     return min(max(x, 0), n - 1), min(max(y, 0), n - 1)
 
 
+# non-interlaced PNG only: 8-bit RGB/RGBA/grey or a palette
 def decode_png(data):
-    """Minimal PNG decoder (non-interlaced, 8-bit RGB/RGBA/grey, or palette 1-8 bit) -> list of (r,g,b) rows."""
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG")
     pos, idat, plte, trns = 8, b"", None, None
@@ -107,7 +105,7 @@ def to565(rows):
     out = bytearray()
     for row in rows:
         for r, g, b, a in row:
-            if a < 255:  # прозоре — на білому, як у прошивці
+            if a < 255:  # transparent pixels go on white, same as in the firmware
                 r = (r * a + 255 * (255 - a)) // 255
                 g = (g * a + 255 * (255 - a)) // 255
                 b = (b * a + 255 * (255 - a)) // 255
@@ -117,7 +115,7 @@ def to565(rows):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Offline map for Device Analyzer")
     ap.add_argument("--sd", required=True, help="SD card mount point (or any output folder)")
     ap.add_argument("--lat", type=float)
     ap.add_argument("--lon", type=float)
@@ -174,7 +172,7 @@ def main():
                 open(base + ".565.tmp", "wb").write(to565(rows))
                 os.replace(base + ".565.tmp", base + ".565")
             ok += 1
-        except Exception as e:  # noqa: BLE001 — продовжуємо з іншими тайлами
+        except Exception as e:  # skip this tile and go on
             fail += 1
             print(f"\n  {z}/{x}/{y}: {e}")
         print(f"\r{i}/{len(todo)}  ok {ok}  failed {fail}", end="", flush=True)

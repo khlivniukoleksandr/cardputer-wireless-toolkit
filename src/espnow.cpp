@@ -1,6 +1,5 @@
-// ESP-NOW: чат і тривоги між кількома Cardputer без роутера (до ~200 м на відкритому просторі).
-// Широкомовні пакети на поточному WiFi-каналі (якщо підключено — канал роутера, інакше 1).
-// Увага: broadcast ESP-NOW не шифрується — не пишіть секретів.
+// ESP-NOW: чат і тривоги між Cardputer без роутера.
+// Усі мають бути на одному каналі. Broadcast не шифрується.
 #include "app.h"
 #include <WiFi.h>
 #include <esp_now.h>
@@ -120,7 +119,7 @@ static void addNMsg(const String &who, const String &t, bool mine, bool alert) {
 }
 
 void nowTick() {
-  // WiFi вимикали (BLE-екрани) — ESP-NOW треба запускати заново
+  // WiFi вимикали (BLE-екрани) - ESP-NOW треба запускати заново
   if (nowOk && (WiFi.getMode() == WIFI_OFF || wifiSuspended())) {
     esp_now_deinit();
     nowOk = false;
@@ -168,7 +167,7 @@ void nowTick() {
       alarmBeep();
     }
   }
-  // привітання, поки відкритий екран, — щоб інші бачили нас у списку
+  // привітання, поки відкритий екран, - щоб інші бачили нас у списку
   if (scr == S_NOW && millis() - lastHello > 8000) {
     lastHello = millis();
     nowSend(NP_HELLO, "");

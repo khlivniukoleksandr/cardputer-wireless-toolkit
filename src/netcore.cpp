@@ -1,6 +1,4 @@
-// Мережеве ядро: підключення, сніфер, таблиця пристроїв, ARP/DHCP/mDNS/SSDP/NBNS,
-// Network Guard (трафік, ботнет-підозри, ARP-скан, MITM, rogue DHCP, deauth),
-// визначення імен, пінг, Wake-on-LAN.
+// Мережа: підключення, сніфер, таблиця пристроїв, імена, перевірки безпеки, пінг
 #include "app.h"
 #include <WiFiUdp.h>
 #include "lwip/ip_addr.h"
@@ -8,9 +6,7 @@
 #include "lwip/netif.h"
 #include "lwip/tcpip.h"
 
-// ============================================================
-//                    ВИРОБНИКИ ЗА MAC (OUI)
-// ============================================================
+// Виробники за MAC (OUI)
 struct Oui { uint32_t p; const char *v; uint8_t cls; };  // cls: 1=IoT, 2=камера
 static const Oui OUIS[] = {
   {0x1CDBD4,"Espressif",1},{0x240AC4,"Espressif",1},{0x2462AB,"Espressif",1},{0x246F28,"Espressif",1},
@@ -87,9 +83,7 @@ String devLabel(const Dev &d) {
   return macStr(d.mac);
 }
 
-// ============================================================
-//                     ТАБЛИЦЯ ПРИСТРОЇВ
-// ============================================================
+// Таблиця пристроїв
 Dev devs[MAX_DEV];
 volatile int devCount = 0;
 portMUX_TYPE devMux = portMUX_INITIALIZER_UNLOCKED;
@@ -178,9 +172,7 @@ static void ipStr(uint32_t ip, char *b) {
   snprintf(b, 16, "%u.%u.%u.%u", ip & 0xFF, (ip >> 8) & 0xFF, (ip >> 16) & 0xFF, ip >> 24);
 }
 
-// ============================================================
-//                   СНІФЕР (режим підключення)
-// ============================================================
+// Сніфер (режим підключення)
 static void snifferCb(void *buf, wifi_promiscuous_pkt_type_t type) {
   const wifi_promiscuous_pkt_t *p = (const wifi_promiscuous_pkt_t *)buf;
   const uint8_t *f = p->payload;
@@ -251,9 +243,7 @@ void snifferEnable(bool on) {
   snifferOn = on;
 }
 
-// ============================================================
-//         ПЕРЕХОПЛЕННЯ ВХІДНИХ ПАКЕТІВ (ARP/DHCP/mDNS/SSDP/NBNS)
-// ============================================================
+// Перехоплення вхідних пакетів (ARP/DHCP/mDNS/SSDP/NBNS)
 static netif_input_fn origInput = nullptr;
 static uint32_t myNet = 0, myMask = 0, myIpAddr = 0;
 static uint32_t lastGwSpoof = 0, lastRogueDhcp = 0, lastConflict = 0;
@@ -316,7 +306,7 @@ static void handleArp(const uint8_t *a) {
     Dev &d = devs[i];
     d.ip = spa;
     d.lastArp = now;
-    if (op == 1 && tpa != spa) {  // запит до іншої адреси — облік сканування
+    if (op == 1 && tpa != spa) {  // запит до іншої адреси - облік сканування
       if (now - d.arpWin > 10000) { d.arpWin = now; memset(d.arpBits, 0, sizeof(d.arpBits)); d.arpReq = 0; }
       uint8_t last = tpa >> 24;
       d.arpBits[last >> 5] |= 1u << (last & 31);
@@ -350,7 +340,7 @@ static void handleArp(const uint8_t *a) {
   }
 }
 
-// --- DNS-імена (mDNS) ---
+// DNS-імена (mDNS)
 static int dnsName(const uint8_t *msg, int len, int off, char *out, int outLen, int depth = 0) {
   int o = 0, jumpedEnd = -1;
   while (off < len && depth < 8) {
@@ -402,7 +392,7 @@ static void handleMdns(const uint8_t *m, int len, uint32_t src) {
       if (hostIp && host[0]) setByIp(hostIp, host, nullptr, 2);
     } else if (type == 12) {  // PTR
       if (dnsName(m, len, rdo, rd, sizeof(rd)) > 0) {
-        if (strstr(name, "in-addr.arpa")) {  // зворотний запит → ім'я
+        if (strstr(name, "in-addr.arpa")) {  // зворотний запит -> ім'я
           char *dot = strstr(rd, ".local");
           if (dot) *dot = 0;
           setByIp(src, rd, nullptr, 2);
@@ -525,7 +515,7 @@ static void handleSsdp(const uint8_t *d, int len, uint32_t src) {
   }
 }
 
-static void nbDecode(const uint8_t *enc, char *out) {  // 32 символи → 15 + суфікс
+static void nbDecode(const uint8_t *enc, char *out) {  // 32 символи -> 15 + суфікс
   for (int i = 0; i < 15; i++) out[i] = ((enc[i * 2] - 'A') << 4) | (enc[i * 2 + 1] - 'A');
   out[15] = 0;
   for (int i = 14; i >= 0 && out[i] == ' '; i--) out[i] = 0;
@@ -607,9 +597,7 @@ static struct netif *staNetif() {
   return nif;
 }
 
-// ============================================================
-//                    ARP-СКАНУВАННЯ МЕРЕЖІ
-// ============================================================
+// ARP-сканування
 volatile bool arpRunning = false;
 static volatile bool arpAbort = false;
 volatile int arpProgress = 0;
@@ -663,9 +651,7 @@ void arpStop() {
   for (int i = 0; i < 200 && (arpRunning || resolverRunning); i++) delay(10);
 }
 
-// ============================================================
-//         ВИЗНАЧЕННЯ ІМЕН: mDNS reverse, NetBIOS, SSDP/UPnP
-// ============================================================
+// Визначення імен: mDNS reverse, NetBIOS, SSDP/UPnP
 volatile bool resolverRunning = false;
 
 static int dnsQuery(uint8_t *b, const char *name, uint16_t type, uint16_t id) {
@@ -744,7 +730,7 @@ static void resolverTask(void *) {
       delay(10);
     }
   }
-  // 2) mDNS перелік сервісів (legacy unicast → відповіді на наш порт)
+  // 2) mDNS перелік сервісів (legacy unicast -> відповіді на наш порт)
   int n = dnsQuery(b, "_services._dns-sd._udp.local", 12, 0x1234);
   u.beginPacket(IPAddress(224, 0, 0, 251), 5353);
   u.write(b, n);
@@ -801,9 +787,7 @@ void resolverStart() {
   xTaskCreatePinnedToCore(resolverTask, "resolve", 6144, nullptr, 1, nullptr, 0);
 }
 
-// ============================================================
-//              NETWORK GUARD — щосекундний аналіз
-// ============================================================
+// Перевірки безпеки, раз на секунду
 static uint32_t connectedAt = 0;
 void guardTick() {
   flushPend();
@@ -859,7 +843,7 @@ void guardTick() {
       d.present = pres;
       if (!settle && an < 6) kind = kind ? kind : (pres ? 5 : 6);
     }
-    bool info = kind >= 5 && kind <= 6;  // join/left — без обмеження частоти
+    bool info = kind >= 5 && kind <= 6;  // join/left - без обмеження частоти
     if (kind && an < 6 && (info || !d.lastAlert || now - d.lastAlert > (kind == 8 ? 600000u : 120000u))) {
       if (!info) d.lastAlert = now;
       al[an].kind = kind;
@@ -930,9 +914,7 @@ void guardTick() {
   }
 }
 
-// ============================================================
-//                    ПІДКЛЮЧЕННЯ ДО WI-FI
-// ============================================================
+// Підключення до Wi-Fi
 volatile bool gotIp = false;
 volatile uint8_t lastDiscReason = 0;
 String connSsid, pendPass;
@@ -1023,9 +1005,7 @@ void startConnect(const String &ssid, const String &pass) {
   else WiFi.begin(ssid.c_str());
 }
 
-// ============================================================
-//                         PING
-// ============================================================
+// Пінг
 PingStat pTrack, pGw, pNet;
 
 static void onPingOk(esp_ping_handle_t h, void *arg) {
@@ -1087,9 +1067,7 @@ void pingStart(PingStat &ps, uint32_t ip, int rate) {
   else ps.h = nullptr;
 }
 
-// ============================================================
-//                 WAKE-ON-LAN / ЕКСПОРТ
-// ============================================================
+// Wake-on-LAN, експорт
 void sendWol(const uint8_t *mac) {
   uint8_t pkt[102];
   memset(pkt, 0xFF, 6);

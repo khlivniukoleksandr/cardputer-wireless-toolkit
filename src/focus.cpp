@@ -1,7 +1,7 @@
-// Підозрювані пристрої (хто й чому потрапив під підозру) + посилений моніторинг одного пристрою
+// Підозрювані пристрої і детальне спостереження за одним із них
 #include "app.h"
 
-// ======================= ПРИЧИНИ =======================
+// Причини
 struct ReasonInfo { const char *tag; uint8_t sev; const char *why; };
 static const ReasonInfo REASONS[SR_COUNT] = {
   {"MITM", EV_ALERT, "Claims the router's IP (ARP spoofing) - it may intercept your traffic."},
@@ -69,7 +69,7 @@ void suspectMark(const uint8_t *mac, uint32_t ip, uint8_t reason, const char *de
   susLogPending = reason + 1;
   memcpy(susLogMac, mac, 6);
   {
-    // запис на SD — поза критичною секцією (localtime_r бере блокування)
+    // запис на SD - поза критичною секцією (localtime_r бере блокування)
     static uint32_t lastLog[SR_COUNT];
     static uint8_t lastMac[SR_COUNT][6];
     if (now - lastLog[reason] > 30000 || !lastLog[reason] || memcmp(lastMac[reason], mac, 6)) {
@@ -137,7 +137,7 @@ static void wrapLines(std::vector<String> &L, const String &s, int w, const char
   }
 }
 
-// ======================= ПОСИЛЕНИЙ МОНІТОРИНГ =======================
+// Посилений моніторинг
 PingStat pFocus;
 static volatile bool fOn = false;
 static uint8_t fMac[6];
@@ -413,7 +413,7 @@ static void focusVerdict(std::vector<String> &L) {
   if (!n) L.push_back("- Nothing unusual so far.");
 }
 
-// ======================= ЕКРАН: ПІДОЗРЮВАНІ =======================
+// Екран: підозрювані
 static int aSel = 0, aTop = 0;
 static bool aDetail = false;
 static int dScroll = 0;
@@ -570,7 +570,7 @@ void alertsInput(const Input &in) {
   }
 }
 
-// ======================= ЕКРАН: ПОСИЛЕНИЙ МОНІТОРИНГ =======================
+// Екран: посилений моніторинг
 static int fPage = 0;
 static int fScroll = 0;
 
@@ -599,7 +599,7 @@ static void drawFocusTraffic(const FocusStat &s) {
     canvas.drawString(String((int)s.rLast) + "dBm", W - 3, 27);
     canvas.setTextDatum(top_left);
   }
-  // графік: вгору — вихідний, вниз — вхідний
+  // графік: вгору - вихідний, вниз - вхідний
   const int gx = 3, gy = 64, gh = 26, gw = 180;
   uint32_t mx = 500;
   for (int i = 0; i < 60; i++) mx = max<uint32_t>(mx, max(hUp[i], hDn[i]) * 10);

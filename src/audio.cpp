@@ -1,13 +1,12 @@
-// ЗВУК: мікрофон ES8311 (48 кГц) — шумомір, спектр з водоспадом,
-// детектор ультразвукових маячків 17–23 кГц (трекінг рекламою/застосунками).
-// Мікрофон і динамік ділять I2S, тож на цьому екрані динамік вимкнено.
+// Мікрофон ES8311: шумомір, спектр, пошук ультразвукових маячків 17-23 кГц.
+// Динамік на тій самій I2S, тому на цьому екрані він вимкнений.
 #include "app.h"
 
 static const int N = 1024;
 static const uint32_t SR = 48000;
 static const float BIN_HZ = (float)SR / N;  // 46.9 Гц
 
-// ---------------- FFT (radix-2, на місці) ----------------
+// FFT (radix-2, на місці)
 void fftRun(float *re, float *im, int n) {
   for (int i = 1, j = 0; i < n; i++) {
     int bit = n >> 1;
@@ -47,7 +46,7 @@ static uint32_t peakT = 0;
 static float hist[120];
 static int histPos = 0;
 static uint32_t lastHist = 0;
-static int calOff = 0;  // дБ SPL ≈ дБFS + 94 + calOff (типова чутливість MEMS -26 дБFS @94 дБ SPL → +120)
+static int calOff = 0;  // дБ SPL ~ дБFS + 94 + calOff (типова чутливість MEMS -26 дБFS @94 дБ SPL -> +120)
 
 // спектр
 static float peakHz = 0, peakDb = -120;
@@ -57,7 +56,7 @@ struct UsHit { float hz; float snr; uint32_t first, last; uint16_t frames; bool 
 static UsHit hits[6];
 static int nHits = 0;
 static float usFloor = -120, usBestHz = 0, usBestSnr = 0;
-static float *base = nullptr;  // повільний фон кожного біна: постійний свист БЖ — не маячок
+static float *base = nullptr;  // повільний фон кожного біна: постійний свист БЖ - не маячок
 static uint32_t usStart = 0;
 static int nConst = 0;
 static uint32_t usDetections = 0;
@@ -113,7 +112,7 @@ void soundLeave() {
 }
 
 static void ultrasonic(uint32_t now) {
-  // смуга 17–23.5 кГц: шукаємо вузькі піки над медіанним шумом
+  // смуга 17-23.5 кГц: шукаємо вузькі піки над медіанним шумом
   int b0 = 17000 / BIN_HZ, b1 = min(N / 2 - 2, (int)(23500 / BIN_HZ));
   float tmp[160];  // на стеку: не тримати 640 Б статично
   int n = 0;
@@ -151,12 +150,11 @@ static void ultrasonic(uint32_t now) {
       hits[k] = {hz, snr, now, now, 0, false};
     }
     UsHit &h = hits[k];
-    if (now - h.last > 250) { h.first = now; h.frames = 0; }  // перерва — рахуємо заново
+    if (now - h.last > 250) { h.first = now; h.frames = 0; }  // перерва - рахуємо заново
     h.hz = h.hz * 0.8f + hz * 0.2f;
     h.snr = max(h.snr * 0.9f, snr);
     h.last = now;
     h.frames++;
-    // підтверджено: >0.4 с сумарно
     // маячок тримає одну частоту безперервно: >=70% кадрів за >=0.5 с
     float expect = (now - h.first) / (1000.0f * N / SR);
     if (!h.logged && h.frames > 20 && now - h.first > 500 && h.frames >= expect * 0.7f) {
@@ -227,7 +225,7 @@ void soundTick() {
 }
 
 static uint16_t heat(uint8_t v) {
-  // чорний → синій → блакитний → жовтий → червоний
+  // чорний -> синій -> блакитний -> жовтий -> червоний
   float t = v / 255.0f;
   uint8_t r, g, b;
   if (t < 0.25f) { r = 0; g = 0; b = t * 4 * 200; }
@@ -347,4 +345,3 @@ void soundInput(const Input &in) {
     if (key(in, 'r')) dbMax = -90;
   }
 }
-

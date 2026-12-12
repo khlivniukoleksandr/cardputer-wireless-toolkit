@@ -1,47 +1,16 @@
-// LoRa (Cap LoRa868, SX1262): чат, сумісний з Meshtastic (EU_868 LongFast, канал за замовчуванням),
-// і sub-GHz сканер ефіру (RSSI-розгортка 863-870 / 433 МГц, водоспад, журнал активності).
-// SX1262 сидить на одній SPI-шині з SD-карткою: усі транзакції під м'ютексом SD.
-#include "app.h"
-#include <RadioLib.h>
-#include <WiFi.h>
+// Чат LoRa, сумісний з Meshtastic: EU_868 LongFast, канал за замовчуванням (Cap LoRa868, SX1262)
+#include "lora_radio.h"
 #include "aes/esp_aes.h"
 #include <esp_mac.h>
 
-SPIClass &sdBus();
-void sdBusLock();
-void sdBusUnlock();
-
-class SharedHal : public ArduinoHal {
- public:
-  SharedHal() : ArduinoHal(sdBus(), SPISettings(8000000, MSBFIRST, SPI_MODE0)) {}
-  void spiBegin() override {}  // шину запускає sdInit()
-  void spiEnd() override {}
-  void spiBeginTransaction() override {
-    sdBusLock();
-    sdBus().beginTransaction(SPISettings(8000000, MSBFIRST, SPI_MODE0));
-  }
-  void spiEndTransaction() override {
-    sdBus().endTransaction();
-    sdBusUnlock();
-  }
-};
-
-// доступ до setRx() без перенастроювання пакета/IRQ — для швидкої розгортки
-class Radio : public SX1262 {
- public:
-  using SX1262::SX1262;
-  int16_t rxRaw() { return setRx(RADIOLIB_SX126X_RX_TIMEOUT_INF); }
-  Module *mod() { return getMod(); }
-};
 static SharedHal *hal = nullptr;
-static Radio *radio = nullptr;
-static bool loraOk = false;
-enum RMode : uint8_t { RM_OFF, RM_MESH, RM_SCAN };
-static RMode rmode = RM_OFF;
+Radio *radio = nullptr;
+bool loraOk = false;
+RMode rmode = RM_OFF;
 static volatile bool rxFlag = false;
 static void IRAM_ATTR onDio1() { rxFlag = true; }
 
-// ---------------- Meshtastic ----------------
+// Meshtastic
 static const uint8_t PSK[16] = {0xd4, 0xf1, 0xbb, 0x3a, 0x20, 0x29, 0x07, 0x59,
                                 0xf0, 0xbc, 0xff, 0xab, 0xcf, 0x4e, 0x69, 0x01};
 static const char *CH_NAME = "LongFast";
@@ -207,7 +176,7 @@ static void handleData(uint32_t from, uint32_t to, uint8_t hops, const uint8_t *
       toast("LoRa " + String(nd->sn) + ": " + t, C_ACCENT2, 3500);
     }
     beep(1800, 60);
-  } else if (port == 4) {  // NODEINFO_APP → User
+  } else if (port == 4) {  // NODEINFO_APP -> User
     const uint8_t *q = pl, *qe = pl + plen;
     bool fresh = !strncmp(nd->ln, "!", 1);
     while (pbNext(q, qe, f)) {
@@ -322,7 +291,7 @@ static bool sendPosition() {
   return txRaw(d);
 }
 
-static bool meshConfig() {
+bool loraMeshConfig() {
   if (!loraOk) return false;
   radio->standby();
   int st = radio->setFrequency(MESH_FREQ);
@@ -356,11 +325,9 @@ void loraInit() {
   myNode = (uint32_t)mac[2] << 24 | mac[3] << 16 | mac[4] << 8 | mac[5];
   snprintf(myShort, sizeof(myShort), "C%03X", (unsigned)(myNode & 0xFFF));
   snprintf(myLong, sizeof(myLong), "Cardputer %04X", (unsigned)(myNode & 0xFFFF));
-  meshConfig();
+  loraMeshConfig();
   logEvent(EV_INFO, "LORA", "SX1262 ready, node !%08x, Meshtastic LongFast 869.525", (unsigned)myNode);
 }
-
-bool loraPresent() { return loraOk; }
 
 void loraTick() {
   if (!loraOk || rmode != RM_MESH) return;
@@ -379,7 +346,7 @@ void loraTick() {
   if ((!lastNodeInfo && now > 20000) || (lastNodeInfo && now - lastNodeInfo > 1800000)) sendNodeInfo(!lastNodeInfo);
 }
 
-// ---------------- екран чату ----------------
+// Екран чату
 static uint8_t lView = 0;  // 0 чат, 1 вузли
 static String draft;
 static int nodeSel = 0;
@@ -524,7 +491,7 @@ void loraInput(const Input &in) {
   if (key(in, 'p')) toast(sendPosition() ? "Position sent" : "No GPS fix", gps.fix ? C_GOOD : C_BAD);
 }
 
-// вузли з координатами — для мапи
+// вузли з координатами - для мапи
 void loraForEachPos(void (*cb)(const char *name, double lat, double lon)) {
   for (auto &n : nodes)
     if (n.pos) cb(n.sn, n.lat * 1e-7, n.lon * 1e-7);
@@ -535,176 +502,11 @@ String loraStatusLine() {
   return "LoRa " + String(nodes.size()) + " nodes, " + gpsStatusLine();
 }
 
-// ---------------- sub-GHz сканер ----------------
-static const int SB = 118;  // смужок по 2 px
-// буфери сканера (~6 КБ) — лише поки відкритий екран: купа потрібна BLE
-struct ScanBuf {
-  int8_t cur[SB], hold[SB];
-  float floorDb[SB];
-  uint32_t lastHit[SB];
-  uint8_t wfall[SB * 40];
-};
-static ScanBuf *sbuf = nullptr;
-#define cur (sbuf->cur)
-#define hold (sbuf->hold)
-#define floorDb (sbuf->floorDb)
-#define lastHit (sbuf->lastHit)
-#define wfall (sbuf->wfall)
-static uint8_t band = 0;  // 0: 863-870, 1: 433.05-434.79
-static const float BF0[2] = {863.0f, 433.05f}, BF1[2] = {870.0f, 434.79f};
-static int cursor = SB / 2;
-static uint32_t sweeps = 0, bursts = 0, sweepMs = 0;
-struct Burst { float mhz; int8_t dbm; uint32_t t; };
-static Burst blog[5];
-static int blogN = 0;
-
-static uint32_t scanDelayUs = 950;
-static float binMhz(int i) { return BF0[band] + (BF1[band] - BF0[band]) * (i + 0.5f) / SB; }
-static const char *bandLabel(float f) {
-  if (f >= 433.05f && f <= 434.79f) return "ISM 433: remotes, weather stations";
-  if (f < 865.0f) return "wireless audio / mics";
-  if (f < 868.0f) return "RFID, SRD";
-  if (f < 868.6f) return "LoRaWAN, sensors, alarms";
-  if (f < 868.7f) return "SRD";
-  if (f < 869.2f) return "wM-Bus meters, alarms";
-  if (f < 869.4f) return "SRD";
-  if (f < 869.65f) return "Meshtastic / high power";
-  return "SRD, voice";
-}
-static void scanReset() {
-  if (!sbuf) return;
-  for (int i = 0; i < SB; i++) { cur[i] = hold[i] = -128; floorDb[i] = 0; lastHit[i] = 0; }
-  memset(wfall, 0, sizeof(wfall));
-  sweeps = bursts = 0;
-  blogN = 0;
-}
-
-void subghzEnter() {
-  if (!loraOk) return;
-  if (!sbuf) sbuf = (ScanBuf *)calloc(1, sizeof(ScanBuf));
-  if (!sbuf) { toast("Low memory", C_BAD); return; }
-  rmode = RM_SCAN;
-  radio->standby();
-  radio->setBandwidth(125.0);
-  radio->startReceive();  // один раз налаштувати RX (IRQ, параметри пакета)
-  radio->setFrequency(band ? 434.0f : 868.0f);  // калібрування образу під діапазон
-  scanReset();
-}
-void subghzLeave() {
-  free(sbuf);
-  sbuf = nullptr;
-  if (!loraOk) return;
-  meshConfig();
-}
-
-void subghzTick() {
-  if (scr != S_SUBGHZ || rmode != RM_SCAN || !sbuf) return;
-  static int pos = 0;
-  static uint32_t sweepStart = 0;
-  uint32_t t0 = millis();
-  if (pos == 0) sweepStart = t0;
-  int endPos = min(SB, pos + 24);  // ~25 мс за раз, щоб не гальмувати UI
-  for (int i = pos; i < endPos; i++) {
-    // XOSC-standby: TCXO не вимикається, RX стартує за ~100 мкс
-    radio->standby(RADIOLIB_SX126X_STANDBY_XOSC);
-    radio->setFrequency(binMhz(i), true);
-    radio->rxRaw();
-    // RSSI стає дійсним через ~0.8 мс після SetRx (до того 0xFF = -127.5)
-    delayMicroseconds(scanDelayUs);
-    float r = radio->getRSSI(false);
-    int8_t v = (int8_t)constrain((int)r, -127, 0);
-    cur[i] = v;
-    if (v > hold[i]) hold[i] = v;
-    // фон біна: швидко вниз, повільно вгору
-    if (floorDb[i] == 0) floorDb[i] = v;
-    else floorDb[i] += (v - floorDb[i]) * (v < floorDb[i] ? 0.3f : 0.01f);
-    if (sweeps > 10 && v > floorDb[i] + 15 && v > -105 && t0 - lastHit[i] > 3000) {
-      // сусідні біни — та сама передача
-      bool near = false;
-      for (int k = max(0, i - 3); k <= min(SB - 1, i + 3); k++) if (k != i && t0 - lastHit[k] < 500) near = true;
-      lastHit[i] = t0;
-      if (!near) {
-        bursts++;
-        blog[blogN % 5] = {binMhz(i), v, t0};
-        blogN++;
-        char b[64];
-        snprintf(b, sizeof(b), "%.3f,%d,%.0f,%s", binMhz(i), v, floorDb[i], bandLabel(binMhz(i)));
-        sdQueue("subghz.csv", (isoTime() + "," + b).c_str(), "datetime,mhz,rssi_dbm,floor_dbm,band");
-      }
-    }
-  }
-  pos = endPos;
-  if (pos < SB) return;
-  pos = 0;
-  memmove(wfall + SB, wfall, SB * 39);
-  for (int i = 0; i < SB; i++) wfall[i] = constrain((cur[i] - floorDb[i]) * 8, 0, 255);
-  sweeps++;
-  sweepMs = millis() - sweepStart;
-}
-
-void drawSubghz() {
-  drawHeader(band ? "SUB-GHZ 433" : "SUB-GHZ 868");
-  canvas.setFont(&fonts::Font0);
-  if (!loraOk || !sbuf) {
-    canvas.setTextDatum(middle_center);
-    canvas.setTextColor(C_BAD);
-    canvas.drawString("SX1262 not found", W / 2, 60);
-    drawHint("`:back");
-    return;
-  }
-  // спектр: -125..-40 дБм
-  const int sy = 16, sh = 44;
-  auto yOf = [&](int db) { return sy + sh - constrain((db + 125) * sh / 85, 0, sh); };
-  canvas.drawRect(0, sy - 1, W, sh + 2, C_PANEL);
-  for (int i = 0; i < SB; i++) {
-    int y = yOf(cur[i]);
-    uint16_t c = cur[i] > floorDb[i] + 15 ? C_WARN : C_ACCENT;
-    canvas.fillRect(2 + i * 2, y, 2, sy + sh - y, c);
-    canvas.drawPixel(2 + i * 2, yOf(hold[i]), C_ACCENT2);
-    canvas.drawPixel(3 + i * 2, yOf(hold[i]), C_ACCENT2);
-  }
-  canvas.drawFastVLine(2 + cursor * 2, sy, sh, C_TEXT);
-  // водоспад
-  const int wy = sy + sh + 2;
-  for (int r = 0; r < 26; r++)
-    for (int i = 0; i < SB; i++) {
-      uint8_t v = wfall[r * SB + i];
-      if (v) canvas.fillRect(2 + i * 2, wy + r, 2, 1, lerp565(C_BG, v > 160 ? C_WARN : C_ACCENT, v / 255.0f));
-    }
-  canvas.setTextDatum(top_left);
-  canvas.setTextColor(C_TEXT);
-  float f = binMhz(cursor);
-  canvas.drawString(String(f, 3) + " MHz " + String(cur[cursor]) + " dBm (max " + String(hold[cursor]) + ")", 2, 96);
-  canvas.setTextColor(C_DIM);
-  if (blogN && millis() - blog[(blogN - 1) % 5].t < 15000) {
-    Burst &b = blog[(blogN - 1) % 5];
-    canvas.setTextColor(C_WARN);
-    canvas.drawString("burst " + String(b.mhz, 3) + " " + String(b.dbm) + "dBm  " + fit(bandLabel(b.mhz), 90), 2, 106);
-  } else canvas.drawString(fit(bandLabel(f), 150) + "  bursts " + String(bursts), 2, 106);
-  drawHint("</>:cursor B:band R:reset  log: subghz.csv");
-}
-
-void subghzInput(const Input &in) {
-  if (in.back) { go(S_MENU); return; }
-  if (in.left) cursor = max(0, cursor - (in.fn ? 10 : 1));
-  if (in.right) cursor = min(SB - 1, cursor + (in.fn ? 10 : 1));
-  if (key(in, 'b')) { band ^= 1; subghzEnter(); }
-  if (key(in, 'r')) scanReset();
-}
-
 #ifdef HW_DIAG
 void loraDiag() {
   Serial.printf("  lora| ok=%d mode=%d node=!%08x hash=%02x rx=%lu other=%lu bad=%lu tx=%lu nodes=%u msgs=%u rssi=%d snr=%.1f",
                 loraOk, rmode, (unsigned)myNode, chHash, (unsigned long)rxPkts, (unsigned long)rxOther,
                 (unsigned long)rxBad, (unsigned long)txPkts, (unsigned)nodes.size(), (unsigned)msgs.size(), lastRssi, lastSnr);
-  if (rmode == RM_SCAN && sbuf) {
-    int mx = 0;
-    for (int i = 0; i < SB; i++) if (cur[i] > cur[mx]) mx = i;
-    float fl = 0;
-    for (int i = 0; i < SB; i++) fl += floorDb[i];
-    Serial.printf(" scan=%lu sweep=%lums floor=%.1f max=%.3f/%d bursts=%lu", (unsigned long)sweeps, (unsigned long)sweepMs,
-                  fl / SB, binMhz(mx), cur[mx], (unsigned long)bursts);
-  }
   if (rmode == RM_MESH) {
     uint8_t st = 0;
     radio->mod()->SPIreadStream(RADIOLIB_SX126X_CMD_GET_STATUS, &st, 1);

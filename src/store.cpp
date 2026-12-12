@@ -56,7 +56,7 @@ void applyRotation() {
   M5Cardputer.Display.setRotation((landscapeRot + (cfg.flip ? 2 : 0)) % 4);
 }
 
-// ---------------- збережені мережі ----------------
+// Збережені мережі
 std::vector<Cred> creds;
 static const char *NS_WIFI = "dna_wifi";
 
@@ -116,7 +116,7 @@ void forgetCred(const String &ssid) {
   if (i >= 0) { creds.erase(creds.begin() + i); storeCreds(); }
 }
 
-// ---------------- відомі пристрої ----------------
+// Відомі пристрої
 static uint8_t known[96][6];
 static int knownN = 0;
 void loadKnown() {
@@ -142,9 +142,9 @@ void addKnown(const uint8_t *mac) {
 void clearKnown() { knownN = 0; saveKnown(); }
 int knownCount() { return knownN; }
 
-// ---------------- SD-карта ----------------
+// SD-карта
 bool sdOk = false;
-// FSPI = SPI2: дисплей ADV сидить на SPI3 (у Arduino для S3 це "HSPI") — спільна шина вішала екран
+// FSPI = SPI2: дисплей ADV сидить на SPI3 (у Arduino для S3 це "HSPI") - спільна шина вішала екран
 static SPIClass sdSpi(FSPI);
 static SdFs sdfs;
 static SemaphoreHandle_t sdMtx = nullptr;
@@ -156,7 +156,7 @@ struct SdLock {
   ~SdLock() { xSemaphoreGiveRecursive(sdMtx); }
 };
 
-// шина спільна з LoRa (Cap LoRa868: NSS G5) — RadioLib бере той самий м'ютекс
+// шина спільна з LoRa (Cap LoRa868: NSS G5) - RadioLib бере той самий м'ютекс
 SPIClass &sdBus() { return sdSpi; }
 void sdBusLock() { if (!sdMtx) sdMtx = xSemaphoreCreateRecursiveMutex(); xSemaphoreTakeRecursive(sdMtx, portMAX_DELAY); }
 void sdBusUnlock() { xSemaphoreGiveRecursive(sdMtx); }
@@ -213,7 +213,7 @@ bool sdAppend(const char *file, const String &line, const char *header) {
   ensureDirFor(path);
   FsFile f;
   if (!f.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND)) {
-    // карту могли вийняти й вставити — одна спроба перемонтувати
+    // карту могли вийняти й вставити - одна спроба перемонтувати
     if (!sdInit() || !f.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND)) { sdOk = false; return false; }
   }
   if (header && f.fileSize() == 0) { f.write(header, strlen(header)); f.write("\r\n", 2); }
@@ -243,7 +243,7 @@ bool sdWriteText(const String &path, const String &text) {
   return w == text.length();
 }
 
-// нове ім'я: /DeviceAnalyzer/<тека>/<prefix>_0001.<ext>  (pcap → pcap/, інше → exports/)
+// нове ім'я: /DeviceAnalyzer/<тека>/<prefix>_0001.<ext>  (pcap -> pcap/, інше -> exports/)
 String sdNextName(const char *prefix, const char *ext) {
   SdLock l;
   String dir = String(APP_DIR) + "/" + (strcmp(ext, "pcap") == 0 ? "pcap" : "exports");
@@ -405,7 +405,7 @@ static void sdQueueDrain() {
   }
 }
 
-// ---------------- час ----------------
+// Час
 bool timeSynced() { return time(nullptr) > 1700000000; }
 uint32_t nowStamp(bool &epoch) {
   epoch = timeSynced();
@@ -436,7 +436,7 @@ String timeStr(uint32_t t, bool epoch) {
   return b;
 }
 
-// ---------------- журнал подій ----------------
+// Журнал подій
 static Event evRing[EV_MAX];
 static volatile int evHead = 0, evCount = 0;  // evHead = індекс наступного
 static volatile int evFlushed = 0;            // скільки записано на SD (загальний лічильник)
@@ -481,7 +481,7 @@ void eventsClear() {
 }
 
 void eventsService() {
-  // нові події → Serial + SD
+  // нові події -> Serial + SD
   static uint32_t done = 0;
   static uint32_t lastAlarm = 0;
   while (done < evTotal) {
@@ -528,7 +528,7 @@ void eventsService() {
   }
 }
 
-// ---------------- вихід у Launcher ----------------
+// Вихід у Launcher
 static const esp_partition_t *findLauncher() {
   const esp_partition_t *run = esp_ota_get_running_partition();
   const esp_partition_t *cand = nullptr;

@@ -1,8 +1,7 @@
-// МАПА для GPS: тайли OpenTopoMap (z/x/y, 256x256), кеш і офлайн-мапа на SD.
-//  /DeviceAnalyzer/map/Z/X/Y.565 — готовий тайл: 256*256 пікселів RGB565 (big-endian), малюється рядками
-//  /DeviceAnalyzer/map/Z/X/Y.png — тайл з інтернету або з ПК (tools/map_tiles.py); розпаковується в .565
-// HTTPS не влазить у прошивку, тому онлайн — лише OpenTopoMap по HTTP.
-// PNG-декодеру треба ~43 КБ суцільної пам'яті: на час розпаковки звільняємо буфер екрана (64 КБ).
+// Мапа для GPS. Тайли OpenTopoMap по HTTP (HTTPS не влазить у прошивку), кеш на SD:
+//   map/Z/X/Y.png - завантажений тайл
+//   map/Z/X/Y.565 - розпакований, 256x256 RGB565 big-endian
+// PNG-декодеру треба 43 КБ одним шматком, тому на цей час звільняємо буфер екрана.
 #include "app.h"
 #include <WiFi.h>
 #include <Preferences.h>
@@ -17,7 +16,7 @@ static uint32_t lastRender = 0;
 static int lastMarkX = -999, lastMarkY = -999;
 static String status;
 
-// ---------- проєкція Web Mercator ----------
+// Проєкція Web Mercator
 static double worldPx(int z) { return 256.0 * (double)(1UL << z); }
 static void ll2px(double lat, double lon, int z, double &px, double &py) {
   double n = worldPx(z), s = sin(lat * PI / 180);
@@ -34,7 +33,7 @@ static String tilePath(int z, int x, int y, const char *ext) {
   return String(APP_DIR "/map/") + z + "/" + x + "/" + y + ext;
 }
 
-// ---------- останнє місце (NVS), слід ----------
+// Останнє місце (NVS), слід
 static void loadLastPos() {
   Preferences p;
   if (!p.begin("dna_map", true)) return;
@@ -59,7 +58,7 @@ static LL *trail = nullptr;
 static const int TRAIL_N = 240;
 static int trailPos = 0, trailCnt = 0;
 
-// ---------- завантаження тайлів у фоні ----------
+// Завантаження тайлів у фоні
 enum DlState : uint8_t { DL_IDLE, DL_BUSY, DL_DONE };
 static volatile DlState dl = DL_IDLE;
 static volatile bool dlOk = false;
@@ -135,7 +134,7 @@ static bool requestDownload(int z, int x, int y) {
   return true;
 }
 
-// ---------- PNG -> .565 ----------
+// PNG -> .565
 struct DecCtx {
   uint32_t expect;
   bool bad;
@@ -162,7 +161,7 @@ static void pngDraw(void *ud, uint32_t x, uint32_t y, uint_fast8_t divx, size_t 
   if (divx != 1 || y * 256 + x != c->expect) { c->bad = true; return; }  // черезрядкові PNG не підтримуємо
   for (size_t i = 0; i < len; i++, argb += 4) {
     uint8_t a = argb[0], r = argb[1], g = argb[2], b = argb[3];
-    if (a < 255) {  // прозоре — на білому
+    if (a < 255) {  // прозоре - на білому
       r = (r * a + 255 * (255 - a)) / 255;
       g = (g * a + 255 * (255 - a)) / 255;
       b = (b * a + 255 * (255 - a)) / 255;
@@ -203,7 +202,7 @@ static bool decodeTile(int z, int x, int y) {
   free(ctx);
   sdFClose(1);
   sdFClose(2);
-  // буфер екрана назад; якщо купа фрагментувалась — кілька спроб
+  // буфер екрана назад; якщо купа фрагментувалась - кілька спроб
   for (int i = 0; i < 40 && !canvas.createSprite(W, H); i++) delay(50);
   if (!canvas.getBuffer()) ESP.restart();
   if (ok) {
@@ -212,17 +211,17 @@ static bool decodeTile(int z, int x, int y) {
     decCount++;
   } else {
     sdRemove(tmp);
-    sdRemove(src);  // битий файл — завантажимо знову
+    sdRemove(src);  // битий файл - завантажимо знову
   }
   return ok;
 }
 
-// ---------- малювання ----------
+// Малювання
 static int pendDecZ = -1, pendDecX, pendDecY;
 static int missing = 0;
 
 static void drawTile(int z, int tx, int ty, int sx, int sy) {
-  // sx, sy — де на екрані лівий верхній кут тайла
+  // sx, sy - де на екрані лівий верхній кут тайла
   int x0 = max(0, sx), x1 = min(W, sx + 256), y0 = max(MY0, sy), y1 = min(H, sy + 256);
   if (x0 >= x1 || y0 >= y1) return;
   int n = 1 << z;
@@ -332,7 +331,7 @@ static void renderBase() {
 
 void drawMap() {
   uint32_t now = millis();
-  // база з SD — лише коли щось змінилось або раз на 1.5 с (інакше екран не очищується)
+  // база з SD - лише коли щось змінилось або раз на 1.5 с (інакше екран не очищується)
   if (havePos && gps.fix) {
     double x, y, cx, cy;
     ll2px(gps.lat, gps.lon, mz, x, y);
@@ -367,9 +366,8 @@ void mapEnter() {
   dirty = true;
 }
 
-bool mapActive();
 void mapTick() {
-  // слід і збереження позиції — завжди, коли є фікс
+  // слід і збереження позиції - завжди, коли є фікс
   static uint32_t lastTrail = 0, lastSave = 0;
   static double sLat = 0, sLon = 0;
   uint32_t now = millis();

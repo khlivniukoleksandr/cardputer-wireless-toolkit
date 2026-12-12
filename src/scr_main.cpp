@@ -1,7 +1,7 @@
 // Екрани: меню, Wi-Fi, пароль, підключення, журнал, налаштування
 #include "app.h"
 
-// ============================ МЕНЮ ============================
+// Меню
 // Рівень 0: карусель розділів (гортання вбік). Рівень 1: пункти розділу.
 enum ItemReq : uint8_t { R_NONE, R_WIFI, R_TARGET };
 enum ItemAct : uint8_t { A_SCREEN, A_TRACK, A_DF, A_LAUNCHER, A_FOCUS };
@@ -282,7 +282,7 @@ void menuInput(const Input &in) {
   if (in.enter) openItem(S.items[sel]);
 }
 
-// ======================== СПИСОК Wi-Fi ========================
+// Список Wi-Fi
 struct Net { String ssid; int rssi; int ch; bool open; bool saved; };
 static std::vector<Net> nets;
 static int netSel = 0, netTop = 0;
@@ -385,7 +385,7 @@ void wifiInput(const Input &in) {
   }
 }
 
-// ========================== ПАРОЛЬ ==========================
+// Пароль
 void drawPassword() {
   drawHeader("ENTER PASSWORD");
   canvas.setFont(&fonts::Font2);
@@ -425,7 +425,7 @@ void passInput(const Input &in) {
       if (c >= 32 && c <= 126 && passBuf.length() < 63) passBuf += c;
 }
 
-// ======================== ПІДКЛЮЧЕННЯ ========================
+// Підключення
 void connectPoll() {
   if (scr != S_CONNECT || connFailed) return;
   uint32_t el = millis() - connStart;
@@ -498,7 +498,7 @@ void connectInput(const Input &in) {
   }
 }
 
-// ========================== ЖУРНАЛ ==========================
+// Журнал
 static int logTop = 0;
 static int logFilter = 0;  // 0 всі, 1 лише тривоги
 
@@ -542,7 +542,7 @@ void logInput(const Input &in) {
   if (key(in, 'c')) { eventsClear(); toast("Log cleared"); }
 }
 
-// ======================= НАЛАШТУВАННЯ =======================
+// Налаштування
 static int setSel = 0, setTop = 0;
 static const int PING_RATES[] = {0, 5, 10, 20, 40};
 static const int FOLLOW_OPTS[] = {5, 10, 15, 20, 30, 60};

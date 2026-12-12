@@ -1,9 +1,4 @@
-// Датчики середовища на Grove (порт A: G2 SDA, G1 SCL), автовизначення:
-//  SHT3x / SHT4x (0x44/0x45)  — температура, вологість   (ENV II/III/IV)
-//  BMP280 / BME280 (0x76/0x77) — тиск (+вологість BME)    (ENV II/IV, BPS)
-//  QMP6988 (0x70)              — тиск                     (ENV III)
-//  SCD40/41 (0x62)             — CO2                       (CO2 Unit)
-//  BH1750 (0x23)               — освітленість              (DLight)
+// Датчики на Grove (G2 SDA, G1 SCL): SHT3x/SHT4x, BMP280/BME280, QMP6988, SCD4x, BH1750
 #include "app.h"
 
 #define I2C M5.Ex_I2C  // не статичне посилання: M5 ініціалізується в іншому модулі
@@ -52,7 +47,7 @@ static uint8_t crc8(const uint8_t *d, int n) {  // Sensirion
   return c;
 }
 
-// ---------- BMP280/BME280 ----------
+// BMP280/BME280
 static uint16_t dT1, dP1;
 static int16_t dT2, dT3, dP2, dP3, dP4, dP5, dP6, dP7, dP8, dP9;
 static uint8_t dH1, dH3;
@@ -113,7 +108,7 @@ static void bmpRead() {
   }
 }
 
-// ---------- QMP6988 ----------
+// QMP6988
 static double qa0, qa1, qa2, qb00, qbt1, qbt2, qbp1, qb11, qbp2, qb12, qb21, qbp3;
 static bool qmpInit() {
   uint8_t b[25];
@@ -152,7 +147,7 @@ static void qmpRead() {
   I2C.writeRegister8(0x70, 0xF4, 0x2D, F);
 }
 
-// ---------- SHT ----------
+// SHT
 static void shtRead() {
   uint8_t d[6];
   if (sht == SHT4X) {
@@ -170,7 +165,7 @@ static void shtRead() {
   rh = constrain(rh, 0.0f, 100.0f);
 }
 
-// ---------- SCD4x ----------
+// SCD4x
 static void scdRead() {
   uint8_t d[9];
   if (!wr16(0x62, 0xE4B8)) return;  // get_data_ready_status
@@ -263,7 +258,7 @@ void envTick() {
     envScan();
     lastScan = now;
   }
-  // без датчиків — перевіряти раз на 3 с, чи не під'єднали
+  // без датчиків - перевіряти раз на 3 с, чи не під'єднали
   if (found.empty()) {
     if (scr == S_ENV && now - lastScan > 3000) {
       envScan();

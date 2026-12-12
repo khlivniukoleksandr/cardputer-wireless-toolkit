@@ -1,7 +1,4 @@
-// РУХ: акселерометр/гіроскоп BMI270.
-//  LEVEL     — будівельний рівень (бульбашка на столі, кут нахилу на ребрі)
-//  VIBRATION — рівень вібрації (mg RMS), пік, основна частота (FFT, 400 Гц)
-//  GUARD     — сторож: якщо Cardputer зрушать — сирена, запис у журнал; зняти PIN-кодом
+// Акселерометр BMI270: рівень, вібрація, сторож з PIN-кодом
 #include "app.h"
 
 static uint8_t mMode = 0;
@@ -19,7 +16,7 @@ static void accRate(bool fast) {
   if (bmiAddr) M5.In_I2C.writeRegister8(bmiAddr, 0x40, fast ? 0xAA : 0xA8, 400000);
 }
 
-// ---------------- вібрація ----------------
+// Вібрація
 static const int VN = 128;
 static float vRms = 0, vPeak = 0, vHz = 0, vMax = 0, vRate = 0;
 static float vHist[118];
@@ -76,7 +73,7 @@ static void captureVibration() {
   vHistPos = (vHistPos + 1) % 118;
 }
 
-// ---------------- сторож ----------------
+// Сторож
 enum GState : uint8_t { G_IDLE, G_PIN, G_ARMING, G_ARMED, G_ALARM };
 static GState gs = G_IDLE;
 static String pin, pinIn;
@@ -155,9 +152,9 @@ void motionTick() {
   guardTickImu(d);
 }
 
-// ---------------- малювання ----------------
+// Малювання
 static void drawLevel() {
-  // pitch/roll відносно екрана: X — праворуч, Y — від користувача
+  // pitch/roll відносно екрана: X - праворуч, Y - від користувача
   float pitch = atan2f(ay, sqrtf(ax * ax + az * az)) * 180 / PI - zeroP;
   float roll = atan2f(-ax, sqrtf(ay * ay + az * az)) * 180 / PI - zeroR;
   bool flat = fabsf(az) > 0.6f;

@@ -1,5 +1,4 @@
-// AIR MONITOR: стрибки по каналах 1–13, аналізатор каналів, список мереж,
-// детектори deauth-флуду, beacon-спаму, Evil Twin; запис .pcap на SD.
+// Монітор ефіру: канали 1-13, список мереж, deauth, beacon-спам, Evil Twin, запис pcap
 #include "app.h"
 
 bool airActive = false;
@@ -205,7 +204,7 @@ void airTick() {
     deauthHist[dhPos] = rate;
     dhPos = (dhPos + 1) % 60;
     for (int c = 1; c <= 13; c++) { chs[c].deauthTot += chs[c].deauth; chs[c].deauth = 0; }
-    // при стрибках бачимо ~1/13 часу — нормуємо
+    // при стрибках бачимо ~1/13 часу - нормуємо
     float eff = hopping ? rate * 13.0f / 3.0f : rate;
     if (eff >= 15 && now - lastDeauthAlert > 30000) {
       lastDeauthAlert = now;
@@ -228,9 +227,7 @@ void airTick() {
   }
 }
 
-// ============================================================
-//                          PCAP
-// ============================================================
+// Запис pcap
 volatile bool pcapActive = false;
 volatile uint32_t pcapFrames = 0, pcapDrops = 0;
 String pcapFile;
@@ -310,9 +307,7 @@ void pcapStop() {
   logEvent(EV_INFO, "PCAP", "Saved %lu frames (%lu dropped)", (unsigned long)pcapFrames, (unsigned long)pcapDrops);
 }
 
-// ============================================================
-//                        ЕКРАНИ AIR
-// ============================================================
+// Екрани
 static AP apView[MAX_AP];
 static int apViewN = 0;
 static void apSnapshot() {

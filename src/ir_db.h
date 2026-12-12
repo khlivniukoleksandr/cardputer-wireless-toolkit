@@ -2,11 +2,11 @@
 #pragma once
 #include <stdint.h>
 #define IRDB_KEYS 42
-static const char *const IRDB_KEY_NAME[IRDB_KEYS] = {"POWER", "VOL+", "VOL-", "MUTE", "CH+", "CH-", "INPUT", "UP", "DOWN", "LEFT", "RIGHT", "OK", "MENU", "HOME", "BACK", "EXIT", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "INFO", "GUIDE", "PLAY", "PAUSE", "STOP", "REW", "FF", "NETFLIX", "YOUTUBE", "SETTINGS", "RED", "GREEN", "YELLOW", "BLUE", "SLEEP", "SUBS"};
+inline const char *const IRDB_KEY_NAME[IRDB_KEYS] = {"POWER", "VOL+", "VOL-", "MUTE", "CH+", "CH-", "INPUT", "UP", "DOWN", "LEFT", "RIGHT", "OK", "MENU", "HOME", "BACK", "EXIT", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "INFO", "GUIDE", "PLAY", "PAUSE", "STOP", "REW", "FF", "NETFLIX", "YOUTUBE", "SETTINGS", "RED", "GREEN", "YELLOW", "BLUE", "SLEEP", "SUBS"};
 // proto: індекс у списку протоколів Flipper; 255 = raw (addr = зсув у IRDB_RAW, cmd = кількість тривалостей, khz)
 // IRDB_RAW: байт v<255 -> v*10 мкс; 255 -> далі 2 байти (LE) *10 мкс
 struct IrdbCode { uint8_t proto; uint8_t khz; uint16_t cmd; uint32_t addr; };
-static const uint8_t IRDB_RAW[58175] = {
+inline const uint8_t IRDB_RAW[58175] = {
   255,209,1,255,180,1,69,155,69,155,69,155,69,44,63,49,63,49,63,49,63,49,63,161,63,161,63,161,63,49,63,49,
   63,51,63,49,63,49,63,161,63,161,63,161,63,49,63,49,63,49,63,161,63,49,63,49,63,49,63,49,63,161,63,161,
   63,161,63,49,63,161,63,255,203,1,255,186,1,63,161,69,155,69,155,69,43,69,43,68,44,63,49,63,49,63,161,63,
@@ -1826,7 +1826,7 @@ static const uint8_t IRDB_RAW[58175] = {
   31,29,65,59,64,59,64,59,32,28,64,29,31,58,64,33,60,32,28,65,29,31,60,32,28,64,59,65,59,64,59,32,
   29,64,29,31,29,31,59,33,33,60,32,28,65,29,31,60,32,28,64,59,65,59,64,59,64,59,31,29,32,29,64,
 };
-static const IrdbCode IRDB_CODES[2188] = {
+inline const IrdbCode IRDB_CODES[2188] = {
   {4,0,0x2,0x7},{4,0,0x7,0x7},{4,0,0xB,0x7},{4,0,0xF,0x7},{4,0,0x12,0x7},{4,0,0x10,0x7},
   {4,0,0x1,0x7},{4,0,0x60,0x7},{4,0,0x61,0x7},{4,0,0x65,0x7},{4,0,0x62,0x7},{4,0,0x68,0x7},
   {4,0,0x1A,0x7},{4,0,0x58,0x7},{4,0,0x2D,0x7},{4,0,0x11,0x7},{4,0,0x4,0x7},{4,0,0x5,0x7},
@@ -2193,9 +2193,9 @@ static const IrdbCode IRDB_CODES[2188] = {
   {1,0,0x4DB2,0xEDAD},{1,0,0x4BB4,0xEDAD},{1,0,0x56A9,0xEDAD},{1,0,0x42BD,0xEDAD},{1,0,0x4CB3,0xEDAD},{1,0,0x5AA5,0xEDAD},
   {1,0,0x35CA,0xEDAD},{1,0,0x34CB,0xEDAD},{1,0,0xBF40,0x4040},{1,0,0xBE41,0x4040},
 };
-static const char *const IRDB_BRANDS[108] = {"Samsung", "LG", "Sony", "Panasonic", "Philips", "Vizio", "Hisense", "Sharp", "TCL", "Toshiba", "RCA", "Grundig", "Hitachi", "Telefunken", "Continental Edison", "Soniq", "Strong", "Bush", "Element", "Emerson", "Insignia", "JVC", "Magnavox", "Medion", "Sanyo", "ViewSonic", "Bauhn", "Brandt", "Crown", "Dynex", "Enseo", "Grandin", "Hotels", "Manta", "NEC", "Sceptre", "SkyVue", "Thomson", "Westinghouse", "Zenith", "Akai", "Amazon", "AmazonBasics", "Android", "Apex", "AWA", "Baird", "BBK", "BGH", "Blaupunkt", "Blitzwolf", "Bolva", "Bose", "Boulanger", "CCE", "Cranker", "Daewoo", "Denver", "Devant", "Digihome", "Dual", "DYON", "EdenWood", "Elements", "Elitelux", "Erisson", "EssentielB", "Fetch", "Ffalcon", "FINLUX", "Funai", "Furrion", "Gigabyte", "Gogen", "GPX", "GuestTek", "GVA", "Haier", "Kendo", "Kogan", "Kraft", "LodgeNet", "Mivar", "Neo", "Oky", "Onn", "PDi", "Pioneer", "Platinum", "PrismPlus", "Sankey", "Sencor", "Silver", "Sunbrite", "Supra", "Sweex", "Symphonic", "Syntax", "Technika", "Telekom", "Tevion", "United", "Viano", "Viore", "Vitec", "Waltham", "Watson", "Wbox"};
+inline const char *const IRDB_BRANDS[108] = {"Samsung", "LG", "Sony", "Panasonic", "Philips", "Vizio", "Hisense", "Sharp", "TCL", "Toshiba", "RCA", "Grundig", "Hitachi", "Telefunken", "Continental Edison", "Soniq", "Strong", "Bush", "Element", "Emerson", "Insignia", "JVC", "Magnavox", "Medion", "Sanyo", "ViewSonic", "Bauhn", "Brandt", "Crown", "Dynex", "Enseo", "Grandin", "Hotels", "Manta", "NEC", "Sceptre", "SkyVue", "Thomson", "Westinghouse", "Zenith", "Akai", "Amazon", "AmazonBasics", "Android", "Apex", "AWA", "Baird", "BBK", "BGH", "Blaupunkt", "Blitzwolf", "Bolva", "Bose", "Boulanger", "CCE", "Cranker", "Daewoo", "Denver", "Devant", "Digihome", "Dual", "DYON", "EdenWood", "Elements", "Elitelux", "Erisson", "EssentielB", "Fetch", "Ffalcon", "FINLUX", "Funai", "Furrion", "Gigabyte", "Gogen", "GPX", "GuestTek", "GVA", "Haier", "Kendo", "Kogan", "Kraft", "LodgeNet", "Mivar", "Neo", "Oky", "Onn", "PDi", "Pioneer", "Platinum", "PrismPlus", "Sankey", "Sencor", "Silver", "Sunbrite", "Supra", "Sweex", "Symphonic", "Syntax", "Technika", "Telekom", "Tevion", "United", "Viano", "Viore", "Vitec", "Waltham", "Watson", "Wbox"};
 struct IrdbSet { uint8_t brand; uint16_t key[IRDB_KEYS]; };
-static const IrdbSet IRDB_SETS[366] = {
+inline const IrdbSet IRDB_SETS[366] = {
   {0,{0,1,2,3,4,5,6,7,8,9,10,11,12,65535,13,14,15,16,17,18,19,20,21,22,23,24,25,65535,26,27,28,29,30,65535,65535,31,32,33,34,35,36,37}},
   {0,{0,1,2,3,4,5,6,7,8,9,10,65535,12,65535,13,14,15,16,17,18,19,20,21,22,23,24,25,65535,26,27,28,29,65535,65535,65535,31,32,33,34,35,36,37}},
   {0,{0,1,2,3,4,5,6,7,8,9,10,11,12,38,13,14,15,16,17,18,19,20,21,22,23,24,25,39,26,27,28,29,30,65535,65535,31,65535,65535,65535,65535,65535,37}},
@@ -2563,7 +2563,7 @@ static const IrdbSet IRDB_SETS[366] = {
   {106,{504,505,506,507,508,509,527,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535}},
   {107,{1896,1897,1898,1899,65535,65535,1910,1903,1904,1905,1906,1907,2186,65535,65535,2187,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535}},
 };
-static const uint16_t IRDB_POWER[93] = {144,0,228,303,906,456,504,936,867,819,40,532,596,673,1002,772,1249,1179,1741,983,773,1305,1367,1472,1592,215,590,1287,1441,1562,1652,1811,1896,94,141,203,300,419,559,585,651,683,695,727,755,787,801,810,816,860,1016,1018,1024,1060,1082,1103,1120,1140,1218,1322,986,1395,1402,1499,1536,1551,1622,1641,1671,611,1577,1714,1766,1785,1802,614,1854,1864,151,1885,1937,1988,1991,2012,2027,2041,2060,2083,2100,2120,2134,2156,2172};
+inline const uint16_t IRDB_POWER[93] = {144,0,228,303,906,456,504,936,867,819,40,532,596,673,1002,772,1249,1179,1741,983,773,1305,1367,1472,1592,215,590,1287,1441,1562,1652,1811,1896,94,141,203,300,419,559,585,651,683,695,727,755,787,801,810,816,860,1016,1018,1024,1060,1082,1103,1120,1140,1218,1322,986,1395,1402,1499,1536,1551,1622,1641,1671,611,1577,1714,1766,1785,1802,614,1854,1864,151,1885,1937,1988,1991,2012,2027,2041,2060,2083,2100,2120,2134,2156,2172};
 #define IRDB_NSETS 366
 #define IRDB_NBRANDS 108
 #define IRDB_NPOWER 93

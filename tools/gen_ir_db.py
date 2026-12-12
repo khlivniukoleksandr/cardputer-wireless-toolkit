@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Generate src/ir_db.h from Flipper-IRDB (CC0) .ir files.
-
-usage: tools/gen_ir_db.py <Flipper-IRDB checkout> [src/ir_db.h]
-Only TV remotes are embedded. Every remote becomes a "code set"
-(brand + one code per key); duplicate sets are merged.
-"""
+# Generates src/ir_db.h from the .ir files of Flipper-IRDB (CC0).
+# Only TV remotes are used, identical remotes are merged.
+#
+# usage: tools/gen_ir_db.py <Flipper-IRDB checkout> [src/ir_db.h]
 import os, re, sys, collections
 
 KEYS = ["POWER", "VOL+", "VOL-", "MUTE", "CH+", "CH-", "INPUT", "UP", "DOWN", "LEFT", "RIGHT", "OK", "MENU",
@@ -134,7 +132,7 @@ def main():
     L.append("#pragma once")
     L.append("#include <stdint.h>")
     L.append(f"#define IRDB_KEYS {len(KEYS)}")
-    L.append("static const char *const IRDB_KEY_NAME[IRDB_KEYS] = {" + ", ".join(f'"{k}"' for k in KEYS) + "};")
+    L.append("inline const char *const IRDB_KEY_NAME[IRDB_KEYS] = {" + ", ".join(f'"{k}"' for k in KEYS) + "};")
     L.append("// proto: індекс у списку протоколів Flipper; 255 = raw (addr = зсув у IRDB_RAW, cmd = кількість тривалостей, khz)")
     L.append("// IRDB_RAW: байт v<255 -> v*10 мкс; 255 -> далі 2 байти (LE) *10 мкс")
     L.append("struct IrdbCode { uint8_t proto; uint8_t khz; uint16_t cmd; uint32_t addr; };")
@@ -151,21 +149,21 @@ def main():
                     craw.extend([255, q & 255, q >> 8])
         else:
             out_codes.append(f"{{{c[0]},0,0x{c[2]:X},0x{c[1]:X}}}")
-    L.append(f"static const uint8_t IRDB_RAW[{max(1, len(craw))}] = {{")
+    L.append(f"inline const uint8_t IRDB_RAW[{max(1, len(craw))}] = {{")
     for i in range(0, len(craw), 32):
         L.append("  " + ",".join(map(str, craw[i:i + 32])) + ",")
     L.append("};")
-    L.append(f"static const IrdbCode IRDB_CODES[{len(codes)}] = {{")
+    L.append(f"inline const IrdbCode IRDB_CODES[{len(codes)}] = {{")
     for i in range(0, len(out_codes), 6):
         L.append("  " + ",".join(out_codes[i:i + 6]) + ",")
     L.append("};")
-    L.append(f"static const char *const IRDB_BRANDS[{len(brands)}] = {{" + ", ".join(f'"{b}"' for b in brands) + "};")
+    L.append(f"inline const char *const IRDB_BRANDS[{len(brands)}] = {{" + ", ".join(f'"{b}"' for b in brands) + "};")
     L.append("struct IrdbSet { uint8_t brand; uint16_t key[IRDB_KEYS]; };")
-    L.append(f"static const IrdbSet IRDB_SETS[{len(rows)}] = {{")
+    L.append(f"inline const IrdbSet IRDB_SETS[{len(rows)}] = {{")
     for b, r in rows:
         L.append(f"  {{{brands.index(b)},{{" + ",".join(str(x) for x in r) + "}},")
     L.append("};")
-    L.append(f"static const uint16_t IRDB_POWER[{len(order)}] = {{" + ",".join(map(str, order)) + "};")
+    L.append(f"inline const uint16_t IRDB_POWER[{len(order)}] = {{" + ",".join(map(str, order)) + "};")
     L.append(f"#define IRDB_NSETS {len(rows)}")
     L.append(f"#define IRDB_NBRANDS {len(brands)}")
     L.append(f"#define IRDB_NPOWER {len(order)}")

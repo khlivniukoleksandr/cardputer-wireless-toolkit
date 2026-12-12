@@ -60,7 +60,7 @@ void imuTick() {
     for (int i = 0; i < 3; i++) { calSum[i] += g[i]; calSq[i] += g[i] * g[i]; }
     calN++;
     if (millis() - calStart > 2500 && calN > 40) {
-      // рухали під час калібрування → почати знову
+      // рухали під час калібрування -> почати знову
       bool moving = false;
       for (int i = 0; i < 3; i++) {
         float m = calSum[i] / calN, var = calSq[i] / calN - m * m;
@@ -77,7 +77,7 @@ void imuTick() {
   float w[3] = {g[0] - bias[0], g[1] - bias[1], g[2] - bias[2]};
   float wm = sqrtf(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
   float am = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
-  // нерухомо → повільно підлаштовувати дрейф
+  // нерухомо -> повільно підлаштовувати дрейф
   if (wm < 2.0f && fabsf(am - 1.0f) < 0.05f) {
     stillT += dt;
     if (stillT > 0.5f) for (int i = 0; i < 3; i++) bias[i] += (g[i] - bias[i]) * 0.03f;
@@ -94,7 +94,7 @@ void imuTick() {
   heading = h;
 }
 
-// ------------------------- сектори -------------------------
+// Сектори
 static const int NB = 36;
 static float binV[NB];
 static uint16_t binN[NB];
@@ -126,7 +126,7 @@ void dfPush(int8_t r) {
   portENTER_CRITICAL(&dfMux);
   if (binN[b] == 0 || now - binT[b] > 45000) { binV[b] = r; binN[b] = 1; }
   else {
-    // новий прохід через сектор (>3 с) — старі дані важать як 8 пакетів, щоб оберти усереднювались
+    // новий прохід через сектор (>3 с) - старі дані важать як 8 пакетів, щоб оберти усереднювались
     if (now - binT[b] > 3000 && binN[b] > 8) binN[b] = 8;
     if (binN[b] < 60000) binN[b]++;
     binV[b] += (r - binV[b]) * max(1.0f / binN[b], 0.06f);  // середнє, а не 3 останні пакети
@@ -191,7 +191,7 @@ static void dfAnalyze(DfResult &R) {
   R.contrast = bi >= 0 ? R.bestV - R.worstV : 0;
   R.best = 0;
   if (bi >= 0) {
-    // зважений центр усіх сильних секторів (до 6 дБ від максимуму) — стійкіше до відбиттів
+    // зважений центр усіх сильних секторів (до 6 дБ від максимуму) - стійкіше до відбиттів
     float sx = 0, sy = 0;
     for (int i = 0; i < NB; i++) {
       if (isnan(R.sm[i]) || R.sm[i] < R.bestV - 4) continue;
@@ -210,7 +210,7 @@ static float wrap180(float a) {
   return a;
 }
 
-// ------------------------- екран -------------------------
+// Екран
 void drawDF() {
   drawHeader(targetType == T_BLE ? "DIRECTION (BLE)" : "DIRECTION (WiFi)");
   canvas.setFont(&fonts::Font0);
@@ -254,7 +254,6 @@ void drawDF() {
   }
   canvas.fillCircle(cx, cy, 3, C_ACCENT2);
 
-  extern float trackerRssi();
   float liveR = (millis() - liveT < 1500) ? (float)liveFast : NAN;
   bool onTarget = R.ok && !calibrating && !isnan(liveR) && R.contrast >= 4 && liveR >= R.bestV - 2.5f;
   if (onTarget) {
